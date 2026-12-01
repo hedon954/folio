@@ -16,6 +16,7 @@ final class DocumentCoordinator: ObservableObject, WorkspaceFileGuard {
     var pageBase: URL?
     var libraryJSON: () -> String = { "[]" }
     var onLibraryChanged: () -> Void = {}
+    var onDocumentSaved: (URL) -> Void = { _ in }
 
     func session(_ identity: FileIdentity) -> DocumentSession? {
         sessions[identity]
@@ -29,6 +30,7 @@ final class DocumentCoordinator: ObservableObject, WorkspaceFileGuard {
         }
         guard let pageBase else { return nil }
         let session = DocumentSession(identity: identity, url: url, hash: hash, libraryJSON: libraryJSON)
+        session.onSaved = onDocumentSaved
         session.open(pageBase: pageBase)
         sessions[identity] = session
         place(identity, placement: placement)
@@ -90,16 +92,19 @@ final class DocumentCoordinator: ObservableObject, WorkspaceFileGuard {
     }
 
     func prepareFileOperation(affecting url: URL) async {
-        for session in sessions.values where session.url.path.hasPrefix(url.path) {
+        let target = canonicalPath(url)
+        for session in sessions.values where canonicalPath(session.url).hasPrefix(target) {
             _ = await session.flushForClose()
         }
     }
 
     func noteMoved(from: URL, to: URL) {
-        guard let session = sessions.values.first(where: { $0.url.path == from.path }) else { return }
+        let source = canonicalPath(from)
+        let destination = to.standardizedFileURL.resolvingSymlinksInPath()
+        guard let session = sessions.values.first(where: { canonicalPath($0.url) == source }) else { return }
         let old = session.identity
-        session.relocate(to: to)
-        if let newIdentity = try? FileIdentity.resolve(url: to), newIdentity != old {
+        session.relocate(to: destination)
+        if let newIdentity = try? FileIdentity.resolve(url: destination), newIdentity != old {
             sessions[old] = nil
             session.identity = newIdentity
             sessions[newIdentity] = session
@@ -112,7 +117,8 @@ final class DocumentCoordinator: ObservableObject, WorkspaceFileGuard {
     }
 
     func noteDeleted(_ url: URL) {
-        guard let session = sessions.values.first(where: { $0.url.path == url.path }) else { return }
+        let target = canonicalPath(url)
+        guard let session = sessions.values.first(where: { canonicalPath($0.url) == target }) else { return }
         session.noteDiskEvent()
         if session.sync.phase == .clean {
             let identity = session.identity
@@ -191,5 +197,9 @@ final class DocumentCoordinator: ObservableObject, WorkspaceFileGuard {
             session.stop()
             sessions[identity] = nil
         }
+    }
+
+    private func canonicalPath(_ url: URL) -> String {
+        url.standardizedFileURL.resolvingSymlinksInPath().path
     }
 }

@@ -2,9 +2,24 @@
 
 [English](README.md) · 简体中文
 
-通过 GitHub 的 **Use this template** 新建产品时，在新仓库根目录运行 `make init`。向导会逐项询问产品名称、Bundle ID、公开更新仓库（可选）、版本号和构建号。回车采用显示的默认值，在预览页输入编号可单独修改一项，回车保存。再次运行可修改现有配置。
+Folio 是一个完全离线的 macOS 应用，用来浏览和编辑本机的 [Excalidraw](https://excalidraw.com) 文件。把一个或多个文件夹加入工作区后，即可打开、搜索和整理其中的 `.excalidraw`。磁盘上的文件是这张画的唯一副本。
 
-在 Apple Silicon Mac 上准备完整 Xcode（Swift 6）、Homebrew 和 Python 3。团队成员克隆已配置的仓库后可直接执行以下命令。
+Folio 支持 macOS 14 及以上。绘图、字体、导出和缩略图都不访问网络。
+
+## 能做什么
+
+- 在三栏窗口里浏览文件夹，按文件名和画布文字搜索，并在当前视图、新标签页或独立窗口中打开画布。
+- 新建、重命名、移动画布和文件夹，或将它们移到废纸篓。目标路径已存在时，Folio 会拒绝覆盖。
+- 使用随应用打包的 Excalidraw 编辑。真正的修改会自动保存；缩放和选择不会写文件。关闭或退出前会等保存完成。
+- 画布还有未保存修改时，如果文件在 Folio 之外被改动，Folio 会询问另存副本、载入磁盘版本，还是保留当前画布。
+- 将选区或整张画布导出为 SVG 或 PNG，复制到剪贴板，并可以选择把场景嵌入文件。
+- 从「设置」或「检查更新…」检查更新。更新会安装来自 GitHub Releases、并经过校验的 Universal 2 磁盘映像。
+
+不包含协作、云账号和其他绘图格式。发行包使用 ad-hoc 签名，未做公证。
+
+## 开发
+
+在 Apple Silicon Mac 上安装完整的 Xcode（Swift 6）、Homebrew 和 Python 3，然后执行：
 
 ```sh
 make setup
@@ -12,32 +27,25 @@ make run
 make verify
 ```
 
-CI 验证和发布构建默认使用 `macos-26` arm64 运行器。仓库的 Actions 变量 `MACOS_CI_RUNNER` 可覆盖两个工作流的运行器。
+- `make run` 打开当前检出目录的 arm64 Debug 构建。`make test TEST_FILTER=FolioTests/AppBundleTests` 运行指定测试。
+- `make upgrade` 构建 arm64 Release，退出目标位置的旧版本并安装新构建。之后从 Dock 重新打开。默认安装到 `/Applications`，可用 `make upgrade INSTALL_DIR="$HOME/Applications"` 覆盖。
+- `make release` 完成验证，生成 `build/release/Folio-<版本>.dmg`，并检查每个 Mach-O 都包含 arm64 和 x86_64。
+- `make` 列出全部命令。
 
-确认效果后，用 `make upgrade` 安装到本机。向导维护 `Config/App.xcconfig`、中英文 README 的标题和 Codex 环境显示名。内部 scheme 为 `Folio`，最低系统版本在 `project.yml` 中配置。
+产品名称、Bundle ID、版本和 `UPDATE_REPOSITORY` 在 `Config/App.xcconfig`。最低系统版本在 `project.yml`。CI 默认使用 `macos-26` arm64 运行器，可用 Actions 变量 `MACOS_CI_RUNNER` 覆盖。
 
-在 `Config/App.xcconfig` 将 `UPDATE_REPOSITORY` 设为产品自己的公开 GitHub 仓库（格式为 `owner/repo`）。留空时，设置窗口仅显示版本和构建号。配置后可通过应用菜单或设置的「更新」页手动检查，以 Markdown 阅读发行说明，点击「立即更新」下载、校验、安装并重启。每次发布上传一个 Universal 2 DMG，应用使用 GitHub 为该附件提供的 SHA-256 校验下载。磁盘映像或只读目录内的 App 需先移到可写目录。Release 默认允许启动检查，24 小时内最多一次，Debug 默认关闭。
+从一张源图替换应用图标：
 
-- `make upgrade` 构建 arm64 Release，退出目标目录里的旧版本并更新安装包。从 Dock 再次启动即可。默认目录为 `/Applications`，可用 `make upgrade INSTALL_DIR="$HOME/Applications"` 覆盖。
-- `make run` 打开当前 checkout 的 arm64 Debug 构建。`make test TEST_FILTER=FolioTests/AppBundleTests` 运行指定测试。
-- `make release` 完成验证，产出 `build/release/<应用名>-<版本>.dmg`，并校验包内 Mach-O 同时包含 arm64 和 x86_64。推送与应用版本一致的 `v*` 标签会触发 GitHub Release。默认使用 ad-hoc 签名，模板未配置 Apple 公证。
-- `make` 查看全部命令。自动化入口与工程 skills 随仓库一起分发。
+```sh
+python3 scripts/make-app-icon.py ~/Downloads/folio-icon.jpeg Resources/Assets.xcassets/AppIcon.appiconset
+```
 
-产品需求、架构决策、技术设计与发布说明的维护入口见[项目文档](docs/README.md)。
+脚本会去掉纯色背景，并写出 macOS 需要的各个图标尺寸。产品需求、技术设计和发布说明从[项目文档](docs/README.md)进入。
 
-## 在 Codex 中使用
+## 发布
 
-在 Codex 打开当前产品仓库即可使用随仓库分发的 skills。例如输入「`$define-requirements` 帮我梳理首次导入的用户流程」，或者「`$design-feature` 为中断后继续导入设计技术方案」。
-
-| 要做的事 | Skill |
-| --- | --- |
-| 梳理需求与验收条件 | `define-requirements` |
-| 比较并记录长期架构决策 | `record-decision` |
-| 在编码前评审技术方案 | `design-feature` |
-| 实现功能或修复问题 | `implement-macos-change` |
-| 验收本次改动 | `verify-macos-change` |
-| 准备或发布 macOS 版本 | `release-macos-app` |
+推送与 `MARKETING_VERSION` 一致的 `v*` 标签会触发 GitHub Release。工作流会再次构建磁盘映像，并连同该版本的更新日志一起发布。可用 `make release-notes RELEASE_TAG=vX.Y.Z` 预览正文。
 
 ## 语言
 
-macOS 应用默认跟随系统设置中的首选语言。初始化向导和 Make 帮助也使用该设置，终端设置的 `LC_ALL` 或 `LC_MESSAGES` 可覆盖它。两者均支持英文和中文（简体和繁体），其他语言回退到英文。更新说明按发布者提供的 Markdown 原文显示。
+应用跟随系统设置中的首选语言。Make 帮助也使用该设置，除非终端设置了 `LC_ALL` 或 `LC_MESSAGES`。两者都支持英文和中文（简体与繁体），其他语言回退到英文。更新说明按发布者提供的 Markdown 原文显示。

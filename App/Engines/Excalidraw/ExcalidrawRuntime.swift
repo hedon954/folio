@@ -3,10 +3,10 @@ import WebKit
 
 enum CanvasInbound: Equatable {
     case ready
-    case loaded
-    case dirty
-    case change(String)
-    case flushed(requestID: String, sceneJSON: String, isDirty: Bool)
+    case loaded(sessionID: String, epoch: Int64)
+    case dirty(sessionID: String, epoch: Int64)
+    case change(sessionID: String, epoch: Int64, sceneJSON: String)
+    case flushed(sessionID: String, epoch: Int64, requestID: String, sceneJSON: String, isDirty: Bool)
     case exportResponse(requestID: String, svg: String?, base64: String?, elementCount: Int, error: String?)
     case failed(String)
 }
@@ -18,17 +18,19 @@ protocol CanvasRuntimeDelegate: AnyObject {
 
 @MainActor
 final class ExcalidrawRuntime: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
+    private static var cachedOfflineRules: WKContentRuleList?
     let view: WKWebView
     weak var delegate: CanvasRuntimeDelegate?
     private let bridge = WeakScriptMessageHandler()
     private var pageReady = false
     private var pendingScripts: [String] = []
+    private var loadTask: Task<Void, Never>?
 
     override init() {
         let configuration = WKWebViewConfiguration()
         let controller = WKUserContentController()
         configuration.userContentController = controller
-        view = WKWebView(frame: .zero, configuration: configuration)
+        view = WKWebView(frame: CGRect(x: 0, y: 0, width: 640, height: 480), configuration: configuration)
         super.init()
         bridge.target = self
         controller.add(bridge, name: "folioBridge")
@@ -38,14 +40,25 @@ final class ExcalidrawRuntime: NSObject, WKScriptMessageHandler, WKNavigationDel
     }
 
     func installOfflineRules() async {
+        if let cached = Self.cachedOfflineRules {
+            view.configuration.userContentController.add(cached)
+            return
+        }
         guard let rules = await OfflinePolicy.compileRuleList() else { return }
+        Self.cachedOfflineRules = rules
         view.configuration.userContentController.add(rules)
     }
 
     func load(page url: URL) {
         pageReady = false
         view.alphaValue = 0
-        view.load(URLRequest(url: url))
+        loadTask?.cancel()
+        loadTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            await installOfflineRules()
+            guard !Task.isCancelled else { return }
+            view.load(URLRequest(url: url))
+        }
     }
 
     func reveal() {
@@ -60,6 +73,8 @@ final class ExcalidrawRuntime: NSObject, WKScriptMessageHandler, WKNavigationDel
     }
 
     func stop() {
+        loadTask?.cancel()
+        loadTask = nil
         view.stopLoading()
         view.configuration.userContentController.removeAllScriptMessageHandlers()
         view.loadHTMLString("", baseURL: nil)
@@ -68,6 +83,9 @@ final class ExcalidrawRuntime: NSObject, WKScriptMessageHandler, WKNavigationDel
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let body = message.body as? [String: Any], let type = body["type"] as? String else { return }
+        if type == "ready" {
+            navigationDidFinish()
+        }
         delegate?.canvas(self, didReceive: Self.parse(type: type, body: body))
     }
 
@@ -79,6 +97,22 @@ final class ExcalidrawRuntime: NSObject, WKScriptMessageHandler, WKNavigationDel
         return .cancel
     }
 
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        navigationDidFinish()
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        delegate?.canvas(self, didReceive: .failed(error.localizedDescription))
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        delegate?.canvas(self, didReceive: .failed(error.localizedDescription))
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        delegate?.canvas(self, didReceive: .failed(String(localized: "The drawing engine stopped unexpectedly.")))
+    }
+
     private func evaluate(_ script: String) {
         guard pageReady else {
             pendingScripts.append(script)
@@ -88,6 +122,7 @@ final class ExcalidrawRuntime: NSObject, WKScriptMessageHandler, WKNavigationDel
     }
 
     func navigationDidFinish() {
+        guard !pageReady else { return }
         pageReady = true
         let queued = pendingScripts
         pendingScripts.removeAll()
@@ -97,23 +132,27 @@ final class ExcalidrawRuntime: NSObject, WKScriptMessageHandler, WKNavigationDel
     }
 
     private static func parse(type: String, body: [String: Any]) -> CanvasInbound {
+        let sessionID = body["sessionId"] as? String ?? ""
+        let epoch = (body["epoch"] as? NSNumber)?.int64Value ?? 0
         switch type {
         case "ready":
-            .ready
+            return .ready
         case "loaded":
-            .loaded
+            return .loaded(sessionID: sessionID, epoch: epoch)
         case "dirty":
-            .dirty
+            return .dirty(sessionID: sessionID, epoch: epoch)
         case "change":
-            .change(body["sceneJson"] as? String ?? "")
+            return .change(sessionID: sessionID, epoch: epoch, sceneJSON: body["sceneJson"] as? String ?? "")
         case "flushed":
-            .flushed(
+            return .flushed(
+                sessionID: sessionID,
+                epoch: epoch,
                 requestID: body["requestId"] as? String ?? "",
                 sceneJSON: body["sceneJson"] as? String ?? "",
                 isDirty: body["isDirty"] as? Bool ?? true
             )
         case "exportResponse":
-            .exportResponse(
+            return .exportResponse(
                 requestID: body["requestId"] as? String ?? "",
                 svg: body["svgString"] as? String,
                 base64: body["dataBase64"] as? String,
@@ -121,9 +160,9 @@ final class ExcalidrawRuntime: NSObject, WKScriptMessageHandler, WKNavigationDel
                 error: body["error"] as? String
             )
         case "error":
-            .failed(body["message"] as? String ?? "The drawing engine failed.")
+            return .failed(body["message"] as? String ?? "The drawing engine failed.")
         default:
-            .failed("Unknown message \(type)")
+            return .failed("Unknown message \(type)")
         }
     }
 }

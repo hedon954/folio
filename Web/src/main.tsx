@@ -1,6 +1,7 @@
-import { Excalidraw, exportToBlob, exportToSvg } from "@excalidraw/excalidraw"
+import "./assetPath"
+import { Excalidraw, exportToBlob, exportToCanvas, exportToSvg } from "@excalidraw/excalidraw"
 import "@excalidraw/excalidraw/index.css"
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { resolveExportElements } from "./exporter"
 import { captureExtras, isSubstantiveChange, serializeScene, type SceneAppState, type SceneElement } from "./scene"
@@ -34,16 +35,60 @@ const root = document.getElementById("root")
 if (!root) throw new Error("Missing root")
 createRoot(root).render(<CanvasApp />)
 
+function watchedState(appState: Record<string, unknown> | undefined): SceneAppState {
+  return {
+    viewBackgroundColor: typeof appState?.viewBackgroundColor === "string" ? appState.viewBackgroundColor : "#ffffff",
+    gridSize: typeof appState?.gridSize === "number" ? appState.gridSize : null,
+    gridStep: typeof appState?.gridStep === "number" ? appState.gridStep : null,
+    gridModeEnabled: typeof appState?.gridModeEnabled === "boolean" ? appState.gridModeEnabled : false,
+  }
+}
+
 function CanvasApp() {
   const apiRef = useRef<any | null>(null)
+  const readySentRef = useRef(false)
+  const sessionIdRef = useRef("web")
+  const epochRef = useRef(0)
   const extrasRef = useRef<Record<string, unknown>>({})
   const sourceRef = useRef("https://excalidraw.com")
-  const fingerprintRef = useRef<string | null>(null)
+  const fingerprintRef = useRef<{ elements: SceneElement[]; appState: SceneAppState; fileIds: string[] } | null>(null)
   const applyingLoad = useRef(false)
   const timerRef = useRef<number | null>(null)
   const queueRef = useRef<Inbound[]>([])
   const [theme, setTheme] = useState<"light" | "dark">("light")
-  const [libraryItems, setLibraryItems] = useState<unknown[]>([])
+
+  const applyMessage = useCallback((api: any, message: Inbound) => {
+    switch (message.type) {
+      case "load":
+        loadScene(api, message)
+        break
+      case "flush":
+        if (timerRef.current) {
+          window.clearTimeout(timerRef.current)
+          timerRef.current = null
+        }
+        post({
+          type: "flushed",
+          sessionId: sessionIdRef.current,
+          epoch: epochRef.current,
+          requestId: message.requestId,
+          sceneJson: currentJSON(api),
+          isDirty: true,
+        })
+        break
+      case "command":
+        runCommand(api, message.action)
+        break
+      case "syncLibrary":
+        api.updateLibrary?.({ libraryItems: parseLibrary(message.libraryItems), openLibraryMenu: false })
+        break
+      case "exportRequest":
+        void exportScene(api, message)
+        break
+      default:
+        break
+    }
+  }, [])
 
   useEffect(() => {
     const deliver = (message: Inbound) => {
@@ -52,68 +97,49 @@ function CanvasApp() {
         queueRef.current.push(message)
         return
       }
-      apply(api, message)
+      applyMessage(api, message)
     }
     window.__FOLIO_RECEIVE__ = deliver
     return () => {
       window.__FOLIO_RECEIVE__ = undefined
     }
+  }, [applyMessage])
 
-    function apply(api: any, message: Inbound) {
-      switch (message.type) {
-        case "load":
-          loadScene(api, message)
-          break
-        case "flush":
-          post({
-            type: "flushed",
-            sessionId: message.sessionId,
-            epoch: message.epoch,
-            requestId: message.requestId,
-            sceneJson: currentJSON(api),
-            isDirty: true,
-          })
-          break
-        case "command":
-          runCommand(api, message.action)
-          break
-        case "syncLibrary":
-          setLibraryItems(parseLibrary(message.libraryItems))
-          break
-        case "exportRequest":
-          void exportScene(api, message)
-          break
-        default:
-          break
+  const handleAPI = useCallback(
+    (api: any) => {
+      apiRef.current = api
+      const queued = queueRef.current
+      queueRef.current = []
+      for (const message of queued) applyMessage(api, message)
+      if (!readySentRef.current) {
+        readySentRef.current = true
+        post({ type: "ready", sessionId: sessionIdRef.current })
       }
-    }
-  }, [])
+    },
+    [applyMessage],
+  )
 
   return (
     <Excalidraw
       theme={theme}
-      excalidrawAPI={(api: any) => {
-        apiRef.current = api
-        const queued = queueRef.current
-        queueRef.current = []
-        for (const message of queued) window.__FOLIO_RECEIVE__?.(message)
-        post({ type: "ready", sessionId: "web" })
-      }}
+      excalidrawAPI={handleAPI}
       onChange={(elements: any, appState: any, files: any) => {
-        if (applyingLoad.current) return
+        if (applyingLoad.current || fingerprintRef.current === null) return
         const next = {
-          elements,
-          appState,
-          fileIds: Object.keys(files),
+          elements: Array.from(elements ?? []) as SceneElement[],
+          appState: watchedState(appState),
+          fileIds: Object.keys(files ?? {}),
         }
-        const previous = fingerprintRef.current
-        const changed = previous === null ? false : isSubstantiveChange(JSON.parse(previous), next)
-        fingerprintRef.current = JSON.stringify(next)
+        const changed = isSubstantiveChange(fingerprintRef.current, next)
+        fingerprintRef.current = next
         if (!changed) return
-        post({ type: "dirty", sessionId: "web", epoch: 0 })
+        const sid = sessionIdRef.current
+        const ep = epochRef.current
+        post({ type: "dirty", sessionId: sid, epoch: ep })
         if (timerRef.current) window.clearTimeout(timerRef.current)
         timerRef.current = window.setTimeout(() => {
-          post({ type: "change", sessionId: "web", epoch: 0, sceneJson: currentJSON(apiRef.current) })
+          if (sessionIdRef.current !== sid || epochRef.current !== ep) return
+          post({ type: "change", sessionId: sid, epoch: ep, sceneJson: currentJSON(apiRef.current) })
         }, 350)
       }}
       onLinkOpen={(_element, event) => {
@@ -125,29 +151,63 @@ function CanvasApp() {
           saveToActiveFile: false,
           export: false,
           saveAsImage: false,
+          toggleTheme: false,
         },
+        welcomeScreen: false,
       }}
-      initialData={{ libraryItems: libraryItems as never[] }}
     />
   )
 
   function loadScene(api: any, message: Inbound) {
     applyingLoad.current = true
-    const parsed = JSON.parse(message.sceneJson || "{}") as Record<string, unknown>
-    extrasRef.current = captureExtras(parsed)
-    if (typeof parsed.source === "string") sourceRef.current = parsed.source
-    const elements = (parsed.elements as SceneElement[]) ?? []
-    const appState = (parsed.appState as Record<string, unknown>) ?? {}
-    const files = (parsed.files as BinaryFiles) ?? {}
-    api.addFiles(Object.values(files) as never)
-    api.updateScene({ elements: elements as never, appState: { ...appState, theme: message.theme } as never })
-    fingerprintRef.current = JSON.stringify({ elements, appState, fileIds: Object.keys(files) })
-    if (message.theme) setTheme(message.theme)
-    setLibraryItems(parseLibrary(message.libraryItems))
-    post({ type: "loaded", sessionId: message.sessionId, epoch: message.epoch })
-    queueMicrotask(() => {
-      applyingLoad.current = false
-    })
+    if (timerRef.current) {
+      window.clearTimeout(timerRef.current)
+      timerRef.current = null
+    }
+    if (message.sessionId) sessionIdRef.current = message.sessionId
+    if (typeof message.epoch === "number") epochRef.current = message.epoch
+    try {
+      const parsed = JSON.parse(message.sceneJson || "{}") as Record<string, unknown>
+      extrasRef.current = captureExtras(parsed)
+      if (typeof parsed.source === "string") sourceRef.current = parsed.source
+      const elements = Array.isArray(parsed.elements) ? (parsed.elements as SceneElement[]) : []
+      const appState = (parsed.appState as Record<string, unknown>) ?? {}
+      const files = (parsed.files as BinaryFiles) ?? {}
+      const fileValues = Object.values(files)
+      if (fileValues.length > 0) {
+        api.addFiles(fileValues as never)
+      }
+      const nextTheme = message.theme ?? "light"
+      api.updateScene({
+        elements: elements as never,
+        appState: { ...appState, theme: nextTheme } as never,
+      })
+      if (elements.length > 0) {
+        api.scrollToContent?.(elements, { fitToViewport: false, animate: false })
+      }
+      fingerprintRef.current = {
+        elements,
+        appState: watchedState(appState),
+        fileIds: Object.keys(files),
+      }
+      setTheme(nextTheme)
+      const libItems = parseLibrary(message.libraryItems)
+      if (libItems.length > 0) {
+        api.updateLibrary?.({ libraryItems: libItems, openLibraryMenu: false })
+      }
+      post({ type: "loaded", sessionId: sessionIdRef.current, epoch: epochRef.current })
+    } catch (error) {
+      post({
+        type: "error",
+        sessionId: sessionIdRef.current,
+        epoch: epochRef.current,
+        message: error instanceof Error ? error.message : "Failed to load canvas.",
+      })
+    } finally {
+      window.setTimeout(() => {
+        applyingLoad.current = false
+      }, 60)
+    }
   }
 
   function currentJSON(api: any | null) {
@@ -182,47 +242,65 @@ function runCommand(api: any, action: string | undefined) {
 }
 
 function dispatchCanvasKey(key: string, shift: boolean) {
-  document.dispatchEvent(new KeyboardEvent("keydown", {
-    key,
-    code: "KeyZ",
-    metaKey: true,
-    ctrlKey: true,
-    shiftKey: shift,
-    bubbles: true,
-    cancelable: true,
-  }))
+  document.dispatchEvent(
+    new KeyboardEvent("keydown", {
+      key,
+      code: "KeyZ",
+      metaKey: true,
+      ctrlKey: true,
+      shiftKey: shift,
+      bubbles: true,
+      cancelable: true,
+    }),
+  )
 }
 
 async function exportScene(api: any, message: Inbound) {
   const appState = api.getAppState()
   const selected = Object.keys(appState.selectedElementIds ?? {}).filter((id) => appState.selectedElementIds?.[id])
-  const elements = message.scope === "all"
-    ? api.getSceneElementsIncludingDeleted().filter((element: SceneElement) => !element.isDeleted)
-    : resolveExportElements(api.getSceneElementsIncludingDeleted(), selected)
+  const elements =
+    message.scope === "all"
+      ? api.getSceneElementsIncludingDeleted().filter((element: SceneElement) => !element.isDeleted)
+      : resolveExportElements(api.getSceneElementsIncludingDeleted(), selected)
   if (elements.length === 0) {
     post({ type: "exportResponse", requestId: message.requestId, elementCount: 0, error: "There is nothing to export." })
     return
   }
   const exportBackground = message.background !== "transparent"
+  const exportWithDarkMode =
+    message.theme === "dark" ? true : message.theme === "light" ? false : appState.theme === "dark"
   const files = api.getFiles()
   try {
     if (message.format === "png") {
-      const blob = await exportToBlob({
+      if (message.embedScene === true) {
+        const blob = await exportToBlob({
+          elements: elements as never,
+          appState: { ...appState, exportBackground, exportWithDarkMode, exportEmbedScene: true } as never,
+          files: files as never,
+          exportPadding: 16,
+          mimeType: "image/png",
+          quality: 1,
+          getDimensions: (width: number, height: number) => ({ width: width * 2, height: height * 2, scale: 2 }),
+        })
+        const dataBase64 = arrayBufferToBase64(await blob.arrayBuffer())
+        post({ type: "exportResponse", requestId: message.requestId, dataBase64, elementCount: elements.length })
+        return
+      }
+      const canvas = await exportToCanvas({
         elements: elements as never,
-        appState: { ...appState, exportBackground } as never,
+        appState: { ...appState, exportBackground, exportWithDarkMode } as never,
         files: files as never,
         exportPadding: 16,
-        mimeType: "image/png",
-        quality: 1,
         getDimensions: (width: number, height: number) => ({ width: width * 2, height: height * 2, scale: 2 }),
       })
-      const dataBase64 = await blobToBase64(blob)
+      const dataURL = canvas.toDataURL("image/png")
+      const dataBase64 = dataURL.slice(dataURL.indexOf(",") + 1)
       post({ type: "exportResponse", requestId: message.requestId, dataBase64, elementCount: elements.length })
       return
     }
     const svg = await exportToSvg({
       elements: elements as never,
-      appState: { ...appState, exportBackground, exportEmbedScene: message.embedScene === true } as never,
+      appState: { ...appState, exportBackground, exportWithDarkMode, exportEmbedScene: message.embedScene === true } as never,
       files: files as never,
       exportPadding: 16,
     })
@@ -252,16 +330,14 @@ function parseLibrary(value: string | undefined): unknown[] {
   }
 }
 
-function blobToBase64(blob: Blob) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => {
-      const result = String(reader.result ?? "")
-      resolve(result.slice(result.indexOf(",") + 1))
-    }
-    reader.onerror = () => reject(reader.error)
-    reader.readAsDataURL(blob)
-  })
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer)
+  let binary = ""
+  const chunkSize = 0x8000
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize))
+  }
+  return btoa(binary)
 }
 
 function post(payload: Record<string, unknown>) {

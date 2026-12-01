@@ -23,6 +23,7 @@ web:
 	rm -rf App/Resources/WebBundle
 	mkdir -p App/Resources/WebBundle
 	cp -R Web/dist/. App/Resources/WebBundle/
+	cp -R Web/node_modules/@excalidraw/excalidraw/dist/prod/fonts App/Resources/WebBundle/fonts
 
 generate: web
 	xcodegen generate --spec project.yml --quiet

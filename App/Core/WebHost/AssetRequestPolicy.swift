@@ -8,7 +8,7 @@ enum AssetRequestDecision: Equatable {
 enum AssetRequestPolicy {
     static let contentSecurityPolicy = """
     default-src 'self' data: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; \
-    font-src 'self' data:; img-src 'self' data: blob:; connect-src 'none'; frame-src 'none'; object-src 'none';
+    font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' data: blob:; frame-src 'none'; object-src 'none';
     """
 
     static func decide(method: String, path: String, token: String) -> AssetRequestDecision {

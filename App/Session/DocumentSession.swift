@@ -10,6 +10,7 @@ final class DocumentSession: ObservableObject {
     @Published private(set) var statusLine = ""
     @Published var loadError: String?
     let runtime = ExcalidrawRuntime()
+    var onSaved: ((URL) -> Void)?
     private var epoch: Int64 = 0
     private var pendingJSON: String?
     private var flushWaiters: [String: CheckedContinuation<String?, Never>] = [:]
@@ -76,6 +77,7 @@ final class DocumentSession: ObservableObject {
         url = destination
         sync.acceptDisk(hash: hash)
         statusLine = Self.savedLine(date: Date())
+        onSaved?(destination)
         return newIdentity
     }
 
@@ -92,6 +94,7 @@ final class DocumentSession: ObservableObject {
         pendingJSON = json
         sync.acceptDisk(hash: hash)
         statusLine = Self.savedLine(date: Date())
+        onSaved?(url)
     }
 
     func export(format: String, scope: String, background: String, theme: String, embedScene: Bool) async -> CanvasInbound? {
@@ -139,6 +142,7 @@ final class DocumentSession: ObservableObject {
         sendLoad(sceneJSON: text)
         sync.acceptDisk(hash: expectedHash)
         statusLine = String(localized: "Reloaded changes from disk.")
+        onSaved?(url)
     }
 
     private func sendLoad(sceneJSON: String) {
@@ -175,6 +179,7 @@ final class DocumentSession: ObservableObject {
         case let .saved(hash):
             sync.saveSucceeded(hash: hash)
             statusLine = Self.savedLine(date: Date())
+            onSaved?(url)
             pumpSave(force: false)
         case .conflict:
             sync = DocumentSync(phase: .conflict, lastSyncedDiskHash: sync.lastSyncedDiskHash)
@@ -202,6 +207,10 @@ final class DocumentSession: ObservableObject {
         return String(data: data, encoding: .utf8)
     }
 
+    private func accepts(sessionID incomingSession: String, epoch incomingEpoch: Int64) -> Bool {
+        incomingSession == sessionID && incomingEpoch == epoch
+    }
+
     private static func observation(of url: URL, baseline: String) -> DiskObservation {
         guard PathStatus.occupied(url), !PathStatus.isSymlink(url), let hash = try? ContentHash.file(url) else {
             return .missing
@@ -219,40 +228,65 @@ extension DocumentSession: CanvasRuntimeDelegate {
     func canvas(_ runtime: ExcalidrawRuntime, didReceive message: CanvasInbound) {
         switch message {
         case .ready:
-            guard let data = try? Data(contentsOf: url), let text = String(data: data, encoding: .utf8) else {
-                loadError = FolioError.invalidDocument.localizedDescription
-                return
-            }
-            if (try? ExcalidrawDocumentCodec.parse(data)) == nil {
-                loadError = FolioError.invalidDocument.localizedDescription
-                return
-            }
-            epoch += 1
-            sendLoad(sceneJSON: text)
-        case .loaded:
-            runtime.reveal()
-            loadError = nil
-        case .dirty:
+            handleReady()
+        case let .loaded(incomingSession, incomingEpoch):
+            handleLoaded(runtime: runtime, sessionID: incomingSession, epoch: incomingEpoch)
+        case let .dirty(incomingSession, incomingEpoch):
+            guard accepts(sessionID: incomingSession, epoch: incomingEpoch) else { return }
             sync.noteEdit()
             statusLine = String(localized: "Saving…")
-        case let .change(json):
-            sync.noteEdit()
-            pendingJSON = json
-            pumpSave(force: false)
-        case let .flushed(requestID, sceneJSON, isDirty):
-            pendingJSON = sceneJSON
-            if isDirty {
-                sync.noteEdit()
-            }
-            if let waiter = flushWaiters.removeValue(forKey: requestID) {
-                waiter.resume(returning: sceneJSON)
-            }
+        case let .change(incomingSession, incomingEpoch, json):
+            handleChange(sessionID: incomingSession, epoch: incomingEpoch, json: json)
+        case let .flushed(incomingSession, incomingEpoch, requestID, sceneJSON, isDirty):
+            handleFlushed(sessionID: incomingSession, epoch: incomingEpoch, requestID: requestID, sceneJSON: sceneJSON, isDirty: isDirty)
         case let .exportResponse(requestID, _, _, _, _):
             if let waiter = exportWaiters.removeValue(forKey: requestID) {
                 waiter.resume(returning: message)
             }
         case let .failed(text):
             loadError = text
+        }
+    }
+
+    private func handleReady() {
+        guard let data = try? Data(contentsOf: url),
+              let text = String(data: data, encoding: .utf8),
+              (try? ExcalidrawDocumentCodec.parse(data)) != nil
+        else {
+            loadError = FolioError.invalidDocument.localizedDescription
+            return
+        }
+        epoch += 1
+        sendLoad(sceneJSON: text)
+    }
+
+    private func handleLoaded(runtime: ExcalidrawRuntime, sessionID incomingSession: String, epoch incomingEpoch: Int64) {
+        guard accepts(sessionID: incomingSession, epoch: incomingEpoch) else { return }
+        runtime.reveal()
+        loadError = nil
+    }
+
+    private func handleChange(sessionID incomingSession: String, epoch incomingEpoch: Int64, json: String) {
+        guard accepts(sessionID: incomingSession, epoch: incomingEpoch) else { return }
+        sync.noteEdit()
+        pendingJSON = json
+        pumpSave(force: false)
+    }
+
+    private func handleFlushed(
+        sessionID incomingSession: String,
+        epoch incomingEpoch: Int64,
+        requestID: String,
+        sceneJSON: String,
+        isDirty: Bool
+    ) {
+        guard accepts(sessionID: incomingSession, epoch: incomingEpoch) else { return }
+        pendingJSON = sceneJSON
+        if isDirty {
+            sync.noteEdit()
+        }
+        if let waiter = flushWaiters.removeValue(forKey: requestID) {
+            waiter.resume(returning: sceneJSON)
         }
     }
 }

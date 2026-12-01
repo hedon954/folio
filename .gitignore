@@ -11,6 +11,10 @@ build/
 *.xcarchive/
 *.dmg
 
+# Python
+__pycache__/
+*.py[cod]
+
 # Swift Package Manager
 .build/
 App/Resources/WebBundle/

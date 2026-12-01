@@ -4,4 +4,4 @@ MARKETING_VERSION = 0.0.1
 CURRENT_PROJECT_VERSION = 1
 
 // Public GitHub owner/repository. Leave empty to hide update controls.
-UPDATE_REPOSITORY =
+UPDATE_REPOSITORY = hedon954/folio

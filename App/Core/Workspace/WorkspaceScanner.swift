@@ -8,6 +8,9 @@ struct FolderNode: Identifiable, Hashable, Sendable {
     let url: URL
     let name: String
     let children: [FolderNode]
+    var outlineChildren: [FolderNode]? {
+        children.isEmpty ? nil : children
+    }
 }
 
 struct CanvasFile: Identifiable, Hashable, Sendable {

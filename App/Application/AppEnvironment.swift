@@ -14,7 +14,9 @@ final class AppEnvironment: ObservableObject {
     private var searchTask: Task<Void, Never>?
     private var started = false
     private var pendingOpens: [URL] = []
+    private var pendingOpenAfterRename: URL?
 
+    @Published var searchVisible = false
     @Published var searchQuery = ""
     @Published var searchHits: [SearchHit] = []
     @Published var sidebarCollapsed = false
@@ -35,6 +37,10 @@ final class AppEnvironment: ObservableObject {
         searchEngine = WorkspaceSearchEngine(matcher: ExcalidrawTextIndex())
         workspace.fileGuard = documents
         documents.libraryJSON = { [library] in library.itemJSON }
+        documents.onDocumentSaved = { [weak self] url in
+            self?.thumbnails.invalidate(url)
+            self?.workspace.refresh()
+        }
     }
 
     func start() {
@@ -51,8 +57,15 @@ final class AppEnvironment: ObservableObject {
             thumbnails.configure(pageBase: base)
         }
         workspace.refresh()
-        watcher.onPaths = { [weak self] _ in
-            Task { @MainActor in self?.documents.noteDiskChanges() }
+        watcher.onPaths = { [weak self] paths in
+            Task { @MainActor in
+                guard let self else { return }
+                self.documents.noteDiskChanges()
+                self.workspace.refresh()
+                for path in paths where path.lowercased().hasSuffix(".excalidraw") {
+                    self.thumbnails.invalidate(URL(fileURLWithPath: path))
+                }
+            }
         }
         watcher.start(paths: workspace.rootURLs.map(\.path))
         let queued = pendingOpens
@@ -84,15 +97,30 @@ final class AppEnvironment: ObservableObject {
         watcher.start(paths: workspace.rootURLs.map(\.path))
     }
 
+    func toggleSearch() {
+        if searchVisible {
+            clearSearch()
+        } else {
+            searchVisible = true
+            listCollapsed = false
+        }
+    }
+
     func updateSearch(_ query: String) {
         searchQuery = query
         if !query.isEmpty {
+            searchVisible = true
             listCollapsed = false
         }
         searchTask?.cancel()
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            searchHits = []
+            return
+        }
         let roots = workspace.rootURLs
         searchTask = Task {
-            await searchEngine.search(query: query, roots: roots)
+            await searchEngine.search(query: trimmed, roots: roots)
             if Task.isCancelled {
                 return
             }
@@ -101,35 +129,61 @@ final class AppEnvironment: ObservableObject {
     }
 
     func clearSearch() {
+        searchVisible = false
         searchQuery = ""
         searchHits = []
         searchTask?.cancel()
     }
 
     func newCanvas() {
-        guard let folder = workspace.selectedFolder else { return }
+        guard let folder = workspace.selectedFolder ?? workspace.rootURLs.first else { return }
+        workspace.selectedFolder = folder
+        listCollapsed = false
         Task { await create(in: folder, canvas: true) }
     }
 
     func newFolder() {
-        guard let folder = workspace.selectedFolder else { return }
+        guard let folder = workspace.selectedFolder ?? workspace.rootURLs.first else { return }
+        workspace.selectedFolder = folder
+        sidebarCollapsed = false
         Task { await create(in: folder, canvas: false) }
     }
 
     func beginRename(_ url: URL) {
-        renaming = url
+        renaming = url.standardizedFileURL.resolvingSymlinksInPath()
         renameText = url.lastPathComponent
+    }
+
+    func isRenaming(_ url: URL) -> Bool {
+        renaming?.standardizedFileURL.resolvingSymlinksInPath().path == url.standardizedFileURL.resolvingSymlinksInPath().path
+    }
+
+    func cancelRename() {
+        let pending = pendingOpenAfterRename
+        pendingOpenAfterRename = nil
+        renaming = nil
+        if let pending, PathStatus.occupied(pending) {
+            _ = documents.open(url: pending, placement: .current)
+        }
     }
 
     func commitRename() {
         guard let url = renaming else { return }
         let proposed = renameText
+        let shouldOpen = pendingOpenAfterRename == url
+        pendingOpenAfterRename = nil
         renaming = nil
         Task {
             do {
-                _ = try await workspace.rename(url, to: proposed)
+                let finalURL = try await workspace.rename(url, to: proposed)
+                if shouldOpen {
+                    _ = documents.open(url: finalURL, placement: .current)
+                }
             } catch {
                 alertMessage = error.localizedDescription
+                if shouldOpen, PathStatus.occupied(url) {
+                    _ = documents.open(url: url, placement: .current)
+                }
             }
         }
     }
@@ -190,6 +244,7 @@ final class AppEnvironment: ObservableObject {
         let previous = session.identity
         guard session.saveAs(to: url) != nil else { return }
         documents.adopt(session, replacing: previous)
+        workspace.refresh()
     }
 
     func requestQuit() {
@@ -207,7 +262,11 @@ final class AppEnvironment: ObservableObject {
     private func create(in folder: URL, canvas: Bool) async {
         do {
             let url = try await (canvas ? workspace.createCanvas(in: folder) : workspace.createFolder(in: folder))
-            beginRename(url)
+            let canonical = url.standardizedFileURL.resolvingSymlinksInPath()
+            if canvas {
+                pendingOpenAfterRename = canonical
+            }
+            beginRename(canonical)
         } catch {
             alertMessage = error.localizedDescription
         }

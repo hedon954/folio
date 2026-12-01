@@ -19,23 +19,73 @@ private struct TestHostApp: App {
     }
 }
 
+enum AppSceneID {
+    static let settings = "settings"
+}
+
 private struct FolioApp: App {
     @NSApplicationDelegateAdaptor(FolioAppDelegate.self) private var delegate
     @StateObject private var environment = AppEnvironment()
+    @StateObject private var updates = AppUpdateCenter()
+    @State private var destination = SettingsDestination.general
+    @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
         WindowGroup {
-            MainSplitView(environment: environment)
-                .frame(minWidth: 920, minHeight: 580)
-                .onAppear { delegate.environment = environment }
+            MainSplitView(
+                environment: environment,
+                updates: updates,
+                onOpenSettings: { openSettings(to: .general) },
+                onShowUpdateSettings: { showUpdateSettings() }
+            )
+            .frame(minWidth: 920, minHeight: 580)
+            .onAppear { delegate.environment = environment }
+            .task { await updates.startIfNeeded() }
         }
-        .commands { FolioCommands(environment: environment) }
-        .defaultSize(width: 1200, height: 760)
+        .windowToolbarStyle(.unified)
+        .commands {
+            SidebarCommands()
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings…") { openSettings(to: .general) }
+                    .keyboardShortcut(",", modifiers: .command)
+            }
+            CommandGroup(after: .appInfo) {
+                if updates.repository != nil {
+                    Button("Check for Updates…") {
+                        showUpdateSettings()
+                        Task { await updates.checkManually() }
+                    }
+                    .disabled(updates.isBusy)
+                }
+            }
+            FolioCommands(environment: environment)
+        }
+        .defaultSize(width: 1240, height: 780)
+
+        Window("Settings", id: AppSceneID.settings) {
+            SettingsView(destination: $destination, updates: updates)
+                .frame(minHeight: 360)
+                .sheet(isPresented: $updates.showsSheet) { AppUpdateSheet(updates: updates) }
+        }
+        .defaultSize(width: 940, height: 520)
+        .windowToolbarStyle(.unified(showsTitle: false))
 
         WindowGroup(for: FileIdentity.self) { $identity in
             StandaloneCanvas(identity: identity, environment: environment)
         }
         .defaultSize(width: 960, height: 700)
+    }
+
+    private func openSettings(to tab: SettingsDestination) {
+        destination = tab
+        openWindow(id: AppSceneID.settings)
+    }
+
+    private func showUpdateSettings() {
+        destination = .update
+        updates.showsBanner = false
+        updates.showsSheet = true
+        openWindow(id: AppSceneID.settings)
     }
 }
 
@@ -45,13 +95,24 @@ private struct StandaloneCanvas: View {
 
     var body: some View {
         if let identity, let session = environment.documents.session(identity) {
-            WebViewContainer(webView: session.runtime.view)
+            CanvasDetailPane(session: session, onSaveAs: { saveAs(session) })
+                .navigationTitle(session.url.deletingPathExtension().lastPathComponent)
                 .background(WindowIdentifying(token: identity.token))
                 .onDisappear {
                     guard !environment.documents.mainTabs.contains(identity) else { return }
                     Task { _ = await environment.documents.close(identity: identity) }
                 }
         }
+    }
+
+    private func saveAs(_ session: DocumentSession) {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = session.url.lastPathComponent
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        let previous = session.identity
+        guard let newIdentity = session.saveAs(to: url) else { return }
+        environment.documents.adopt(session, replacing: previous)
+        environment.documents.focus(newIdentity)
     }
 }
 
@@ -79,18 +140,34 @@ struct FolioCommands: Commands {
         CommandGroup(replacing: .newItem) {
             Button("New Canvas") { environment.newCanvas() }.keyboardShortcut("n")
             Button("New Folder") { environment.newFolder() }.keyboardShortcut("n", modifiers: [.command, .shift])
+            Divider()
+            Button("Add Folder…") { environment.addFolder() }.keyboardShortcut("o", modifiers: [.command, .shift])
         }
         CommandGroup(replacing: .saveItem) {
             Button("Save") { Task { await environment.activeSession()?.saveNow() } }.keyboardShortcut("s")
             Button("Save Canvas As…") { environment.saveActiveCanvasAs() }
                 .keyboardShortcut("s", modifiers: [.command, .shift])
+            Divider()
             Button("Export…") { environment.exportTarget = environment.documents.activeMainTab }
+                .keyboardShortcut("e", modifiers: [.command, .shift])
         }
         CommandGroup(replacing: .undoRedo) {
             Button("Undo") { environment.activeSession()?.command("undo") }.keyboardShortcut("z")
             Button("Redo") { environment.activeSession()?.command("redo") }.keyboardShortcut("z", modifiers: [.command, .shift])
         }
+        CommandGroup(after: .sidebar) {
+            Button(environment.sidebarCollapsed ? "Show Sidebar" : "Hide Sidebar") {
+                environment.sidebarCollapsed.toggle()
+            }
+            .keyboardShortcut("s", modifiers: [.command, .option])
+            Button(environment.listCollapsed ? "Show Canvas List" : "Hide Canvas List") {
+                environment.listCollapsed.toggle()
+            }
+            .keyboardShortcut("l", modifiers: [.command, .option])
+        }
         CommandMenu("Canvas") {
+            Button("Search Workspace") { environment.toggleSearch() }
+                .keyboardShortcut("f")
             Button("Zoom to Fit") { environment.activeSession()?.command("zoomToFit") }
                 .keyboardShortcut("1", modifiers: [.command, .shift])
             Button("Library") { environment.activeSession()?.command("toggleLibrary") }

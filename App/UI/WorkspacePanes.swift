@@ -3,92 +3,104 @@ import SwiftUI
 
 struct SidebarPane: View {
     @ObservedObject var environment: AppEnvironment
+    @ObservedObject var workspace: WorkspaceStore
+
+    init(environment: AppEnvironment) {
+        self.environment = environment
+        workspace = environment.workspace
+    }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text("Folio").font(.headline)
-                Spacer()
-                Button {
-                    environment.sidebarCollapsed = true
-                } label: {
-                    Image(systemName: "sidebar.leading")
-                }
-                .buttonStyle(.borderless)
-                .help("Collapse sidebar")
+        List(selection: folderSelection) {
+            OutlineGroup(workspace.roots, children: \.outlineChildren) { node in
+                FolderRow(node: node, environment: environment, workspace: workspace)
             }
-            .padding(8)
-            List(selection: Binding(
-                get: { environment.workspace.selectedFolder },
-                set: { environment.workspace.selectedFolder = $0 }
-            )) {
-                ForEach(environment.workspace.roots) { node in
-                    FolderRows(node: node, environment: environment)
-                }
-            }
-            .contextMenu {
-                Button("Add Folder…") { environment.addFolder() }
-            }
-            HStack {
-                if environment.workspace.scanning {
-                    ProgressView().controlSize(.small)
-                }
-                Text(environment.workspace.scanning ? "Scanning…" : "\(environment.workspace.rootURLs.count) folders")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Spacer()
-            }
-            .padding(8)
         }
+        .listStyle(.sidebar)
+        .safeAreaInset(edge: .bottom) {
+            if workspace.scanning {
+                HStack(spacing: 6) {
+                    ProgressView()
+                        .controlSize(.mini)
+                    Text("Scanning…")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+            }
+        }
+        .toolbar {
+            ToolbarItem(placement: .automatic) {
+                Button(action: environment.addFolder) {
+                    Label("Add Folder", systemImage: "folder.badge.plus")
+                }
+                .help("Add Folder…")
+            }
+        }
+    }
+
+    private var folderSelection: Binding<URL?> {
+        Binding(
+            get: { workspace.selectedFolder },
+            set: { workspace.selectedFolder = $0 }
+        )
     }
 }
 
-struct FolderRows: View {
+struct FolderRow: View {
     let node: FolderNode
     @ObservedObject var environment: AppEnvironment
+    @ObservedObject var workspace: WorkspaceStore
 
     var body: some View {
-        if node.children.isEmpty {
-            row
-        } else {
-            DisclosureGroup {
-                ForEach(node.children) { child in
-                    FolderRows(node: child, environment: environment)
-                }
-            } label: {
-                row
+        HStack(spacing: 7) {
+            Image(systemName: "folder")
+                .foregroundStyle(.secondary)
+            if environment.isRenaming(node.url) {
+                StemField(
+                    text: $environment.renameText,
+                    stemLength: node.name.count,
+                    onCommit: { environment.commitRename() },
+                    onCancel: { environment.cancelRename() }
+                )
+            } else {
+                Text(node.name)
+                    .lineLimit(1)
             }
+            Spacer(minLength: 8)
+            Text("\(workspace.canvases(in: node.url).count)")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
         }
-    }
-
-    private var row: some View {
-        Text(node.name)
-            .tag(node.url)
-            .onTapGesture { environment.workspace.selectedFolder = node.url }
-            .contextMenu { folderMenu(node.url) }
-            .dropDestination(for: URL.self) { urls, _ in
-                for url in urls {
-                    Task { try? await environment.workspace.move(url, into: node.url) }
-                }
-                return true
+        .tag(node.url)
+        .contextMenu { folderMenu(node.url) }
+        .dropDestination(for: URL.self) { urls, _ in
+            for url in urls {
+                Task { try? await workspace.move(url, into: node.url) }
             }
+            return true
+        }
     }
 
     @ViewBuilder
     private func folderMenu(_ url: URL) -> some View {
-        Button("New Folder") { Task { await make(in: url, canvas: false) } }
-        Button("New Canvas") { Task { await make(in: url, canvas: true) } }
-        if !environment.workspace.isRoot(url) {
+        Button("New Canvas") { make(in: url, canvas: true) }
+        Button("New Folder") { make(in: url, canvas: false) }
+        Divider()
+        if !workspace.isRoot(url) {
             Button("Rename") { environment.beginRename(url) }
             Button("Move to Trash") { environment.confirmTrash(url) }
         } else {
-            Button("Remove from Workspace") { environment.workspace.removeRoot(url) }
+            Button("Remove from Workspace") { workspace.removeRoot(url) }
         }
-        Button("Show in Finder") { environment.workspace.reveal(url) }
+        Button("Show in Finder") { workspace.reveal(url) }
     }
 
-    private func make(in folder: URL, canvas: Bool) async {
-        environment.workspace.selectedFolder = folder
+    private func make(in folder: URL, canvas: Bool) {
+        workspace.selectedFolder = folder
         if canvas {
             environment.newCanvas()
         } else {
@@ -98,112 +110,196 @@ struct FolderRows: View {
 }
 
 struct CanvasBrowser: View {
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var environment: AppEnvironment
+    @ObservedObject var workspace: WorkspaceStore
+    @ObservedObject var documents: DocumentCoordinator
+    @ObservedObject var thumbnails: ExcalidrawThumbnailer
     let files: [CanvasFile]
-    var showsGrid: Bool
+
+    init(environment: AppEnvironment, files: [CanvasFile]) {
+        self.environment = environment
+        workspace = environment.workspace
+        documents = environment.documents
+        thumbnails = environment.thumbnails
+        self.files = files
+    }
 
     var body: some View {
-        VStack(spacing: 0) {
-            if showsGrid {
-                grid
+        Group {
+            if workspace.selectedFolder == nil, !searching {
+                emptyState("No Folder Selected")
+            } else if files.isEmpty {
+                emptyState(searching ? "No Matching Canvases" : "No Canvases")
             } else {
-                list
-            }
-        }
-        .background(Color(nsColor: .windowBackgroundColor))
-        .contextMenu {
-            Button("New Canvas") { environment.newCanvas() }
-        }
-        .onTapGesture { environment.renaming = nil }
-    }
-
-    private var grid: some View {
-        ScrollView {
-            if files.isEmpty {
-                empty
-            } else {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 180, maximum: 240), spacing: 16)], spacing: 16) {
-                    ForEach(files) { file in
-                        fileCell(file, large: true)
-                    }
+                ScrollView {
+                    notes
                 }
-                .padding(16)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(FolioPalette.pageSurface(colorScheme))
+        .navigationTitle(searching ? "Search Results" : (workspace.selectedFolder?.lastPathComponent ?? "Folio"))
+        .navigationSubtitle(subtitleText)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Button("New Canvas", action: environment.newCanvas)
+                    Button("New Folder", action: environment.newFolder)
+                    Divider()
+                    Button("Add Folder…", action: environment.addFolder)
+                } label: {
+                    Label("More", systemImage: "ellipsis")
+                }
+                .menuIndicator(.hidden)
+                .help("Folder Actions")
             }
         }
     }
 
-    private var list: some View {
-        List(files) { file in
-            fileCell(file, large: false)
-        }
+    private var searching: Bool {
+        !environment.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    private var empty: some View {
+    private var subtitleText: String {
+        if searching {
+            return "\(files.count) \(files.count == 1 ? "result" : "results")"
+        }
+        guard workspace.selectedFolder != nil else { return "No Folder" }
+        return "\(files.count) \(files.count == 1 ? "canvas" : "canvases")"
+    }
+
+    private var notes: some View {
+        LazyVStack(alignment: .leading, spacing: 4) {
+            ForEach(files) { file in
+                noteCard(file)
+            }
+        }
+        .padding(.top, 8)
+        .padding(.bottom, 12)
+    }
+
+    private func emptyState(_ text: String) -> some View {
         VStack(spacing: 8) {
-            Text("This folder is empty")
-            Button("New Canvas") { environment.newCanvas() }
+            Spacer()
+            Text(text)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            if workspace.selectedFolder != nil, !searching {
+                Button("New Canvas", action: environment.newCanvas)
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+            }
+            Spacer()
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(40)
+        .frame(maxWidth: .infinity)
     }
 
-    private func fileCell(_ file: CanvasFile, large: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            thumbnail(file, large: large)
-            name(file)
-            if let modified = file.modified {
-                Text(modified.formatted(date: .abbreviated, time: .shortened))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+    private func noteCard(_ file: CanvasFile) -> some View {
+        let openPath = documents.activeMainTab
+            .flatMap { documents.session($0)?.url.standardizedFileURL.resolvingSymlinksInPath().path }
+        let selected = openPath == file.url.standardizedFileURL.resolvingSymlinksInPath().path
+        return Group {
+            if environment.isRenaming(file.url) {
+                cardContent(file, selected: selected)
+            } else {
+                Button {
+                    let commandHeld = NSApp.currentEvent?.modifierFlags.contains(.command) == true
+                    _ = documents.open(url: file.url, placement: commandHeld ? .newTab : .current)
+                } label: {
+                    cardContent(file, selected: selected)
+                }
+                .buttonStyle(.plain)
             }
         }
-        .contentShape(Rectangle())
-        .onTapGesture(count: 2) { _ = environment.documents.open(url: file.url, placement: .current) }
-        .simultaneousGesture(TapGesture().onEnded {
-            if NSApp.currentEvent?.modifierFlags.contains(.command) == true {
-                _ = environment.documents.open(url: file.url, placement: .newTab)
-            }
-        })
+        .padding(.horizontal, 10)
         .contextMenu {
-            Button("Open in New Tab") { _ = environment.documents.open(url: file.url, placement: .newTab) }
-            Button("Open in New Window") { _ = environment.documents.open(url: file.url, placement: .newWindow) }
+            Button("Open in New Tab") { _ = documents.open(url: file.url, placement: .newTab) }
+            Button("Open in New Window") { _ = documents.open(url: file.url, placement: .newWindow) }
+            Divider()
             Button("Rename") { environment.beginRename(file.url) }
             Button("Move to Trash") { environment.confirmTrash(file.url) }
-            Button("Show in Finder") { environment.workspace.reveal(file.url) }
+            Button("Show in Finder") { workspace.reveal(file.url) }
         }
         .onDrag { NSItemProvider(object: file.url as NSURL) }
-        .onAppear { environment.thumbnails.request(file.url) }
-        .accessibilityElement(children: .combine)
+        .onAppear { thumbnails.request(file.url) }
+    }
+
+    private func cardContent(_ file: CanvasFile, selected: Bool) -> some View {
+        HStack(alignment: .center, spacing: 10) {
+            thumbnail(file)
+            VStack(alignment: .leading, spacing: 3) {
+                name(file)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(selected ? Color.accentColor : Color.primary)
+                    .lineLimit(1)
+                Text(cardSubtitle(for: file))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 4)
+        }
+        .padding(.leading, 8)
+        .padding(.trailing, 10)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            selected ? FolioPalette.selectionFill(colorScheme) : Color.clear,
+            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(selected ? FolioPalette.selectionStroke(colorScheme) : Color.clear)
+        )
+        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
+    private func cardSubtitle(for file: CanvasFile) -> String {
+        if searching {
+            return file.url.deletingLastPathComponent().lastPathComponent
+        }
+        if let modified = file.modified {
+            return modified.formatted(date: .abbreviated, time: .shortened)
+        }
+        return file.url.deletingLastPathComponent().lastPathComponent
     }
 
     @ViewBuilder
     private func name(_ file: CanvasFile) -> some View {
-        if environment.renaming == file.url {
+        if environment.isRenaming(file.url) {
             StemField(
                 text: $environment.renameText,
                 stemLength: file.name.count,
                 onCommit: { environment.commitRename() },
-                onCancel: { environment.renaming = nil }
+                onCancel: { environment.cancelRename() }
             )
         } else {
             Text(file.name)
-                .lineLimit(2)
-                .onTapGesture { environment.beginRename(file.url) }
         }
     }
 
-    @ViewBuilder
-    private func thumbnail(_ file: CanvasFile, large: Bool) -> some View {
-        let side: CGFloat = large ? 180 : 44
+    private func thumbnail(_ file: CanvasFile) -> some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 6).fill(Color(nsColor: .controlBackgroundColor))
-            if let image = environment.thumbnails.image(for: file.url) {
-                Image(nsImage: image).resizable().scaledToFit().padding(4)
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                .fill(FolioPalette.chromePillSurface(colorScheme))
+            if let image = thumbnails.image(for: file.url) {
+                Image(nsImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .padding(2)
             } else {
-                Image(systemName: "square.and.pencil").foregroundStyle(.secondary)
+                Image(systemName: "scribble.variable")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.quaternary)
             }
         }
-        .frame(width: large ? nil : side, height: side)
+        .frame(width: 48, height: 36)
+        .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                .strokeBorder(FolioPalette.chromeBorder(colorScheme))
+        )
         .accessibilityHidden(true)
     }
 }

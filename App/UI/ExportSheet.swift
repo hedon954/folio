@@ -15,8 +15,7 @@ struct ExportSheet: View {
     @State private var notice: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Export").font(.title2)
+        Form {
             Picker("Background", selection: $options.background) {
                 Text("Transparent").tag("transparent")
                 Text("Keep canvas background").tag("canvas")
@@ -40,6 +39,7 @@ struct ExportSheet: View {
             }
             .disabled(busy)
         }
+        .formStyle(.grouped)
         .padding(20)
         .frame(width: 560)
     }
@@ -52,7 +52,7 @@ struct ExportSheet: View {
             scope: "auto",
             background: options.background,
             theme: options.theme,
-            embedScene: options.embedScene && format == "svg"
+            embedScene: options.embedScene
         ) else {
             notice = String(localized: "The drawing engine did not respond.")
             return

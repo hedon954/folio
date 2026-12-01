@@ -23,7 +23,9 @@ final class WorkspaceStore: ObservableObject {
         self.defaults = defaults
         self.emptyCanvasData = emptyCanvasData
         let stored = defaults.stringArray(forKey: rootsKey) ?? []
-        rootURLs = stored.map { URL(fileURLWithPath: $0, isDirectory: true) }.filter { PathStatus.isDirectory($0) }
+        rootURLs = stored
+            .map { URL(fileURLWithPath: $0, isDirectory: true).standardizedFileURL.resolvingSymlinksInPath() }
+            .filter { PathStatus.isDirectory($0) }
         if rootURLs.count != stored.count {
             persist()
         }
@@ -45,7 +47,7 @@ final class WorkspaceStore: ObservableObject {
     }
 
     func addRoot(_ url: URL) {
-        let folder = url.standardizedFileURL
+        let folder = url.standardizedFileURL.resolvingSymlinksInPath()
         guard PathStatus.isDirectory(folder) else { return }
         if !rootURLs.contains(where: { $0.path == folder.path }) {
             rootURLs.append(folder)
