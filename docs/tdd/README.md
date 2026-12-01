@@ -4,6 +4,7 @@ Track implementation boundaries, states, failure paths, regression tests, and ru
 
 | Version | TDD | Scope |
 | --- | --- | --- |
+| 0.0.1 | [v0.0.1-2026-12-01.md](v0.0.1-2026-12-01.md) | Native shell, loopback canvas, file-truth sync, and blog export for [the v0.0.1 PRD](../prd/v0.0.1-2026-12-01.md). |
 
 ## Writing a technical design document
 

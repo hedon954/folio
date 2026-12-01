@@ -4,6 +4,7 @@ included:
 
 excluded:
   - SwiftApp.xcodeproj
+  - Folio.xcodeproj
   - build
 
 strict: true

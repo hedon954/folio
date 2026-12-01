@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Shared xcodebuild entry point for Make, documentation, and CI.
 # Usage: scripts/xcodebuild.sh <build|test|local-release|universal>
-# Run selected tests: TEST_FILTER=SwiftAppTests/SomeTests make test
+# Run selected tests: TEST_FILTER=FolioTests/SomeTests make test
 set -euo pipefail
 
 root_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-project_path="$root_dir/SwiftApp.xcodeproj"
+project_path="$root_dir/Folio.xcodeproj"
 derived_data_path="$root_dir/build/DerivedData"
 action="${1:-build}"
 config=Debug
@@ -37,7 +37,7 @@ mkdir -p "$root_dir/build/results"
 
 xcodebuild_args=(
   -project "$project_path"
-  -scheme SwiftApp
+  -scheme Folio
   -configuration "$config"
   -destination "$destination"
   -derivedDataPath "$derived_data_path"
@@ -48,7 +48,7 @@ xcodebuild_args=(
 if [[ ${2:-} == --app-path ]]; then
   xcodebuild "${xcodebuild_args[@]}" -showBuildSettings -json | python3 -c '
 import json, os, sys
-settings = next(t["buildSettings"] for t in json.load(sys.stdin) if t["target"] == "SwiftApp")
+settings = next(t["buildSettings"] for t in json.load(sys.stdin) if t["target"] == "Folio")
 print(os.path.join(settings["TARGET_BUILD_DIR"], settings["FULL_PRODUCT_NAME"]))'
   exit
 fi

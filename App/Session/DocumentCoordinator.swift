@@ -1,0 +1,195 @@
+import AppKit
+import Foundation
+
+enum OpenPlacement: Equatable {
+    case current
+    case newTab
+    case newWindow
+}
+
+@MainActor
+final class DocumentCoordinator: ObservableObject, WorkspaceFileGuard {
+    @Published private(set) var sessions: [FileIdentity: DocumentSession] = [:]
+    @Published var mainTabs: [FileIdentity] = []
+    @Published var activeMainTab: FileIdentity?
+    @Published var standalone: [FileIdentity] = []
+    var pageBase: URL?
+    var libraryJSON: () -> String = { "[]" }
+    var onLibraryChanged: () -> Void = {}
+
+    func session(_ identity: FileIdentity) -> DocumentSession? {
+        sessions[identity]
+    }
+
+    func open(url: URL, placement: OpenPlacement) -> DocumentSession? {
+        guard let identity = try? FileIdentity.resolve(url: url), let hash = try? ContentHash.file(url) else { return nil }
+        if let existing = sessions[identity] {
+            focus(existing.identity)
+            return existing
+        }
+        guard let pageBase else { return nil }
+        let session = DocumentSession(identity: identity, url: url, hash: hash, libraryJSON: libraryJSON)
+        session.open(pageBase: pageBase)
+        sessions[identity] = session
+        place(identity, placement: placement)
+        return session
+    }
+
+    func focus(_ identity: FileIdentity) {
+        if standalone.contains(identity) {
+            NSApp.windows.first { $0.identifier?.rawValue == identity.token }?.makeKeyAndOrderFront(nil)
+            return
+        }
+        if !mainTabs.contains(identity) {
+            mainTabs.append(identity)
+        }
+        activeMainTab = identity
+        NSApp.windows.first { $0.identifier?.rawValue == "FolioMain" }?.makeKeyAndOrderFront(nil)
+    }
+
+    func close(identity: FileIdentity) async -> Bool {
+        guard let session = sessions[identity] else { return true }
+        guard await session.flushForClose() else {
+            focus(identity)
+            return false
+        }
+        session.stop()
+        sessions[identity] = nil
+        mainTabs.removeAll { $0 == identity }
+        standalone.removeAll { $0 == identity }
+        if activeMainTab == identity {
+            activeMainTab = mainTabs.last
+        }
+        return true
+    }
+
+    func flushForQuit() async -> Bool {
+        if sessions.values.contains(where: \.sync.blocksClose) {
+            if let blocked = sessions.values.first(where: { $0.sync.blocksClose }) {
+                focus(blocked.identity)
+            }
+            return false
+        }
+        for identity in Array(sessions.keys) {
+            let closed = await close(identity: identity)
+            guard closed else { return false }
+        }
+        return true
+    }
+
+    func noteDiskChanges() {
+        for session in sessions.values {
+            session.noteDiskEvent()
+        }
+    }
+
+    func broadcastLibrary() {
+        for session in sessions.values {
+            session.syncLibrary()
+        }
+    }
+
+    func prepareFileOperation(affecting url: URL) async {
+        for session in sessions.values where session.url.path.hasPrefix(url.path) {
+            _ = await session.flushForClose()
+        }
+    }
+
+    func noteMoved(from: URL, to: URL) {
+        guard let session = sessions.values.first(where: { $0.url.path == from.path }) else { return }
+        let old = session.identity
+        session.relocate(to: to)
+        if let newIdentity = try? FileIdentity.resolve(url: to), newIdentity != old {
+            sessions[old] = nil
+            session.identity = newIdentity
+            sessions[newIdentity] = session
+            mainTabs = mainTabs.map { $0 == old ? newIdentity : $0 }
+            standalone = standalone.map { $0 == old ? newIdentity : $0 }
+            if activeMainTab == old {
+                activeMainTab = newIdentity
+            }
+        }
+    }
+
+    func noteDeleted(_ url: URL) {
+        guard let session = sessions.values.first(where: { $0.url.path == url.path }) else { return }
+        session.noteDiskEvent()
+        if session.sync.phase == .clean {
+            let identity = session.identity
+            session.stop()
+            sessions[identity] = nil
+            mainTabs.removeAll { $0 == identity }
+            standalone.removeAll { $0 == identity }
+            if activeMainTab == identity {
+                activeMainTab = mainTabs.last
+            }
+        }
+    }
+
+    func moveToNewWindow(_ identity: FileIdentity) {
+        guard sessions[identity] != nil else { return }
+        mainTabs.removeAll { $0 == identity }
+        if activeMainTab == identity {
+            activeMainTab = mainTabs.last
+        }
+        if !standalone.contains(identity) {
+            standalone.append(identity)
+        }
+    }
+
+    func adopt(_ session: DocumentSession, replacing previous: FileIdentity) {
+        let current = session.identity
+        sessions[previous] = nil
+        sessions[current] = session
+        mainTabs = mainTabs.map { $0 == previous ? current : $0 }
+        standalone = standalone.map { $0 == previous ? current : $0 }
+        if activeMainTab == previous {
+            activeMainTab = current
+        }
+    }
+
+    func moveToMainTab(_ identity: FileIdentity) {
+        standalone.removeAll { $0 == identity }
+        if !mainTabs.contains(identity) {
+            mainTabs.append(identity)
+        }
+        activeMainTab = identity
+    }
+
+    private func place(_ identity: FileIdentity, placement: OpenPlacement) {
+        switch placement {
+        case .current:
+            if mainTabs.count <= 1 {
+                let previous = mainTabs.first
+                mainTabs = [identity]
+                activeMainTab = identity
+                if let previous, previous != identity {
+                    retire(previous)
+                }
+            } else {
+                if !mainTabs.contains(identity) {
+                    mainTabs.append(identity)
+                }
+                activeMainTab = identity
+            }
+        case .newTab:
+            if !mainTabs.contains(identity) {
+                mainTabs.append(identity)
+            }
+            activeMainTab = identity
+        case .newWindow:
+            if !standalone.contains(identity) {
+                standalone.append(identity)
+            }
+        }
+    }
+
+    private func retire(_ identity: FileIdentity) {
+        Task {
+            guard let session = sessions[identity] else { return }
+            _ = await session.flushForClose()
+            session.stop()
+            sessions[identity] = nil
+        }
+    }
+}

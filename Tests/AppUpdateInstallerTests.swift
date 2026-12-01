@@ -1,4 +1,4 @@
-@testable import SwiftApp
+@testable import Folio
 import XCTest
 
 final class AppUpdateInstallerTests: XCTestCase {

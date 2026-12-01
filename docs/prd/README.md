@@ -4,3 +4,4 @@ List the baseline first, followed by released versions and requirements in progr
 
 | Version | PRD | Status and scope |
 | --- | --- | --- |
+| 0.0.1 | [v0.0.1-2026-12-01.md](v0.0.1-2026-12-01.md) | Accepted. Offline Excalidraw workspace, editing, and writing export. |

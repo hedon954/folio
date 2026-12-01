@@ -13,6 +13,9 @@ build/
 
 # Swift Package Manager
 .build/
+App/Resources/WebBundle/
+Web/node_modules/
+Web/dist/
 .swiftpm/
 
 # Signing assets

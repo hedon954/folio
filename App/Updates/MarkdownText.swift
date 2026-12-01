@@ -1,5 +1,4 @@
 import SwiftUI
-import Textual
 
 struct MarkdownText: View {
     let markdown: String
@@ -12,9 +11,14 @@ struct MarkdownText: View {
     }
 
     var body: some View {
-        StructuredText(markdown: normalizedMarkdown)
-            .textual.textSelection(.enabled)
+        Text(rendered)
+            .textSelection(.enabled)
             .padding(.vertical, 4)
             .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var rendered: AttributedString {
+        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        return (try? AttributedString(markdown: normalizedMarkdown, options: options)) ?? AttributedString(normalizedMarkdown)
     }
 }

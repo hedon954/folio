@@ -2,11 +2,12 @@
 
 ## [Unreleased]
 
-- Removed the document checker from `make check`. PRD and ADR conventions are documented in their skills and outlines.
-- The requirements and architecture decision skills include English and Chinese outlines and choose one using the requested document language.
-- New projects run CI and build releases on `macos-26` arm64 by default.
-- Settings, update messages, and the setup wizard follow the system language. English and Chinese are available.
-- The README is available in English and Simplified Chinese. The setup wizard updates both product titles.
+## [0.0.1] - 2026-12-01
 
-- Run `make init` in a new project to set its identity, update repository, and version. Review the settings before saving them together.
-- Codex engineering skills now have task-oriented names and include a separate entry point for technical design.
+- Open one or more local folders and edit `.excalidraw` files offline. The file on disk is the only copy of the drawing.
+- Browse folders, search file names and canvas text, and open a drawing in the current view, a new tab, or a separate window.
+- Create, rename, move, and trash canvases and folders. Folio refuses to overwrite an existing path.
+- Drawings save automatically after real edits. Zooming and selecting do not write the file. Closing or quitting waits until the save finishes.
+- If a drawing changes outside Folio while it has unsaved edits, Folio asks whether to save a copy, load the disk version, or keep the canvas.
+- Export the selection or the whole canvas as SVG or PNG, copy either to the clipboard, and optionally embed the scene in an SVG.
+- Folio does not call the network for drawing, fonts, export, or thumbnails. It is ad hoc signed and not notarized. In-app updates stay off until a public release repository is set. Collaboration, cloud accounts, and other drawing formats are not included.

@@ -5,5 +5,5 @@
 --self remove
 --commas inline
 --stripunusedargs closure-only
---exclude SwiftApp.xcodeproj,build
+--exclude SwiftApp.xcodeproj,Folio.xcodeproj,build
 --disable preferCountWhere,redundantSendable

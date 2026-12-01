@@ -1,12 +1,8 @@
-name: SwiftApp
+name: Folio
 options:
   developmentLanguage: en
   deploymentTarget:
-    macOS: "15.0"
-packages:
-  Textual:
-    url: https://github.com/gonzalezreal/textual
-    exactVersion: 0.5.0
+    macOS: "14.0"
 configFiles:
   Debug: Config/App.xcconfig
   Release: Config/App.xcconfig
@@ -16,39 +12,43 @@ settings:
     SWIFT_STRICT_CONCURRENCY: complete
     GENERATE_INFOPLIST_FILE: YES
     CODE_SIGN_IDENTITY: "-"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
 targets:
-  SwiftApp:
+  Folio:
     type: application
     platform: macOS
     sources:
       - App
       - path: Resources
         buildPhase: resources
-    dependencies:
-      - package: Textual
+      - path: App/Resources/WebBundle
+        type: folder
+        buildPhase: resources
+        optional: true
     settings:
       base:
         PRODUCT_NAME: "$(APP_NAME)"
-        PRODUCT_MODULE_NAME: SwiftApp
+        PRODUCT_MODULE_NAME: Folio
         INFOPLIST_FILE: Config/Info.plist
         PRODUCT_BUNDLE_IDENTIFIER: "$(APP_BUNDLE_ID)"
         INFOPLIST_KEY_CFBundleDisplayName: "$(APP_NAME)"
         ENABLE_HARDENED_RUNTIME: YES
-  SwiftAppTests:
+        CODE_SIGN_ENTITLEMENTS: Config/Folio.entitlements
+  FolioTests:
     type: bundle.unit-test
     platform: macOS
     sources: [Tests]
     dependencies:
-      - target: SwiftApp
+      - target: Folio
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: "$(APP_BUNDLE_ID).tests"
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/$(APP_NAME).app/Contents/MacOS/$(APP_NAME)"
         BUNDLE_LOADER: "$(TEST_HOST)"
 schemes:
-  SwiftApp:
+  Folio:
     build:
       targets:
-        SwiftApp: all
+        Folio: all
     test:
-      targets: [SwiftAppTests]
+      targets: [FolioTests]

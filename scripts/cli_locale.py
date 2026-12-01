@@ -40,7 +40,7 @@ COMMANDS = (
     ("init", "Personalize this checkout with the interactive product wizard"),
     ("setup", "Install development tools and hooks, generate the Xcode project"),
     ("build / run", "Build arm64 Debug / launch this checkout"),
-    ("test", "Run arm64 unit tests (optional TEST_FILTER=SwiftAppTests/...)"),
+    ("test", "Run arm64 unit tests (optional TEST_FILTER=FolioTests/...)"),
     ("format", "Apply SwiftFormat"),
     ("check", "Run script tests and check tools, formatting and lint"),
     ("verify", "Run check, build and tests"),

@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: release-notes help upgrade init setup env generate build run test format format-check lint check verify dmg release clean
+.PHONY: release-notes help upgrade init setup env web generate build run test format format-check lint check verify dmg release clean
 
 help:
 	@python3 -B scripts/cli_locale.py --help
@@ -13,12 +13,18 @@ setup:
 	@$(MAKE) env
 	pre-commit install
 	$(MAKE) generate
-	@python3 -B scripts/cli_locale.py "Ready. Open SwiftApp.xcodeproj or run make verify."
+	@python3 -B scripts/cli_locale.py "Ready. Open Folio.xcodeproj or run make verify."
 
 env:
 	./scripts/check-env.sh
 
-generate:
+web:
+	cd Web && npm ci && npm run build
+	rm -rf App/Resources/WebBundle
+	mkdir -p App/Resources/WebBundle
+	cp -R Web/dist/. App/Resources/WebBundle/
+
+generate: web
 	xcodegen generate --spec project.yml --quiet
 
 build: generate
@@ -43,6 +49,7 @@ lint:
 
 check:
 	python3 -B -m unittest discover -s scripts/tests
+	cd Web && npm ci && npm test
 	@$(MAKE) env
 	@$(MAKE) format-check
 	@$(MAKE) lint
@@ -68,4 +75,4 @@ upgrade: generate
 	./scripts/upgrade-local.sh
 
 clean:
-	rm -rf SwiftApp.xcodeproj build
+	rm -rf Folio.xcodeproj SwiftApp.xcodeproj build App/Resources/WebBundle
