@@ -1,0 +1,54 @@
+name: SwiftApp
+options:
+  developmentLanguage: en
+  deploymentTarget:
+    macOS: "15.0"
+packages:
+  Textual:
+    url: https://github.com/gonzalezreal/textual
+    exactVersion: 0.5.0
+configFiles:
+  Debug: Config/App.xcconfig
+  Release: Config/App.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    GENERATE_INFOPLIST_FILE: YES
+    CODE_SIGN_IDENTITY: "-"
+targets:
+  SwiftApp:
+    type: application
+    platform: macOS
+    sources:
+      - App
+      - path: Resources
+        buildPhase: resources
+    dependencies:
+      - package: Textual
+    settings:
+      base:
+        PRODUCT_NAME: "$(APP_NAME)"
+        PRODUCT_MODULE_NAME: SwiftApp
+        INFOPLIST_FILE: Config/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: "$(APP_BUNDLE_ID)"
+        INFOPLIST_KEY_CFBundleDisplayName: "$(APP_NAME)"
+        ENABLE_HARDENED_RUNTIME: YES
+  SwiftAppTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests]
+    dependencies:
+      - target: SwiftApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: "$(APP_BUNDLE_ID).tests"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/$(APP_NAME).app/Contents/MacOS/$(APP_NAME)"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+schemes:
+  SwiftApp:
+    build:
+      targets:
+        SwiftApp: all
+    test:
+      targets: [SwiftAppTests]

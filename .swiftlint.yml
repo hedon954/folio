@@ -1,0 +1,45 @@
+included:
+  - App
+  - Tests
+
+excluded:
+  - SwiftApp.xcodeproj
+  - build
+
+strict: true
+
+disabled_rules:
+  - todo
+  - multiple_closures_with_trailing_closure
+  - opening_brace
+
+line_length:
+  warning: 140
+  error: 180
+  ignores_comments: true
+  ignores_urls: true
+
+# Use 500 lines as a soft limit for new files.
+file_length:
+  warning: 500
+  error: 700
+
+type_body_length:
+  warning: 300
+  error: 400
+
+function_body_length:
+  warning: 60
+  error: 100
+
+cyclomatic_complexity:
+  warning: 12
+  error: 20
+
+identifier_name:
+  min_length:
+    warning: 2
+  excluded:
+    - id
+    - ok
+    - at

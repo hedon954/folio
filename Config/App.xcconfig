@@ -1,0 +1,7 @@
+APP_NAME = Folio
+APP_BUNDLE_ID = top.hedon.folio
+MARKETING_VERSION = 0.0.1
+CURRENT_PROJECT_VERSION = 1
+
+// Public GitHub owner/repository. Leave empty to hide update controls.
+UPDATE_REPOSITORY =

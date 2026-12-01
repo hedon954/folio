@@ -1,0 +1,10 @@
+version = 1
+name = "Folio"
+
+[setup]
+script = "make setup"
+
+[[actions]]
+name = "Run"
+icon = "run"
+command = "make run"

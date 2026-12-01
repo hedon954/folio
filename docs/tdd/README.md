@@ -1,0 +1,14 @@
+# Technical design index
+
+Track implementation boundaries, states, failure paths, regression tests, and runtime verification by feature. Give each new design a status, version, and links to the requirements or architecture decisions it covers. [Lifecycle rules](../README.md)
+
+| Version | TDD | Scope |
+| --- | --- | --- |
+
+## Writing a technical design document
+
+Name the file `topic.md`. Include `Status` and `Version` in its header. Use `Requirements` to link PRDs and `Based on` for applicable ADRs. Cover the following in the body.
+
+- **Implementation boundaries.** Identify the modules that read and write data, the state transitions, and the interfaces that must remain compatible.
+- **Failure and recovery.** Describe what users see on failure and the state of the data after a retry, interruption, or migration.
+- **Verification.** Identify the tests that protect each critical boundary, the behavior to observe in the running app, and the criteria for passing.

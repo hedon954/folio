@@ -1,0 +1,9 @@
+--swiftversion 6.0
+--indent 4
+--linebreaks lf
+--trimwhitespace always
+--self remove
+--commas inline
+--stripunusedargs closure-only
+--exclude SwiftApp.xcodeproj,build
+--disable preferCountWhere,redundantSendable

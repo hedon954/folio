@@ -1,0 +1,30 @@
+.DS_Store
+
+# Xcode / XcodeGen (generate the project from project.yml)
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+*.xcuserstate
+*.xcresult/
+DerivedData/
+build/
+*.xcarchive/
+*.dmg
+
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# Signing assets
+*.cer
+*.p12
+*.p8
+*.provisionprofile
+*.key
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+.codex/tmp/

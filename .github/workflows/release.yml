@@ -1,0 +1,21 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ${{ vars.MACOS_CI_RUNNER || 'macos-26' }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - run: make setup
+      - run: make release
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+      - name: Publish Universal 2 DMG
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: gh release create "$RELEASE_TAG" build/release/*.dmg build/release/*.dmg.sha256 --verify-tag --notes-file build/release-notes.md
