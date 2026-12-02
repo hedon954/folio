@@ -58,7 +58,7 @@ private struct FolioApp: App {
                     .disabled(updates.isBusy)
                 }
             }
-            FolioCommands(environment: environment)
+            FolioCommands(environment: environment, splitPane: environment.splitPane)
         }
         .defaultSize(width: 1240, height: 780)
 
@@ -134,18 +134,19 @@ final class FolioAppDelegate: NSObject, NSApplicationDelegate {
 }
 
 struct FolioCommands: Commands {
-    @ObservedObject var environment: AppEnvironment
+    let environment: AppEnvironment
+    @ObservedObject var splitPane: SplitPaneState
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("New Canvas") { environment.newCanvas() }.keyboardShortcut("n")
+            Button("New Excalidraw") { environment.newCanvas() }.keyboardShortcut("n")
             Button("New Folder") { environment.newFolder() }.keyboardShortcut("n", modifiers: [.command, .shift])
             Divider()
             Button("Add Folder…") { environment.addFolder() }.keyboardShortcut("o", modifiers: [.command, .shift])
         }
         CommandGroup(replacing: .saveItem) {
             Button("Save") { Task { await environment.activeSession()?.saveNow() } }.keyboardShortcut("s")
-            Button("Save Canvas As…") { environment.saveActiveCanvasAs() }
+            Button("Save Excalidraw As…") { environment.saveActiveCanvasAs() }
                 .keyboardShortcut("s", modifiers: [.command, .shift])
             Divider()
             Button("Export…") { environment.exportTarget = environment.documents.activeMainTab }
@@ -156,16 +157,12 @@ struct FolioCommands: Commands {
             Button("Redo") { environment.activeSession()?.command("redo") }.keyboardShortcut("z", modifiers: [.command, .shift])
         }
         CommandGroup(after: .sidebar) {
-            Button(environment.sidebarCollapsed ? "Show Sidebar" : "Hide Sidebar") {
-                environment.sidebarCollapsed.toggle()
-            }
-            .keyboardShortcut("s", modifiers: [.command, .option])
-            Button(environment.listCollapsed ? "Show Canvas List" : "Hide Canvas List") {
-                environment.listCollapsed.toggle()
+            Button(splitPane.listCollapsed ? "Show Excalidraw List" : "Hide Excalidraw List") {
+                splitPane.toggleListCollapsed()
             }
             .keyboardShortcut("l", modifiers: [.command, .option])
         }
-        CommandMenu("Canvas") {
+        CommandMenu("Excalidraw") {
             Button("Search Workspace") { environment.toggleSearch() }
                 .keyboardShortcut("f")
             Button("Zoom to Fit") { environment.activeSession()?.command("zoomToFit") }

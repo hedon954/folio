@@ -10,7 +10,6 @@ struct MainSplitView: View {
     let onOpenSettings: () -> Void
     let onShowUpdateSettings: () -> Void
     @Environment(\.openWindow) private var openWindow
-    @State private var columnVisibility: NavigationSplitViewVisibility = .all
 
     init(
         environment: AppEnvironment,
@@ -27,17 +26,39 @@ struct MainSplitView: View {
     }
 
     var body: some View {
-        NavigationSplitView(columnVisibility: $columnVisibility) {
-            SidebarPane(environment: environment)
-                .navigationSplitViewColumnWidth(min: 190, ideal: 224, max: 300)
+        let files = visibleFiles
+        let idealSidebarWidth = ColumnWidthPolicy.sidebarWidth(roots: workspace.roots)
+        let idealListWidth = ColumnWidthPolicy.listWidth(
+            folderName: workspace.selectedFolder?.lastPathComponent,
+            files: files
+        )
+        NavigationSplitView {
+            SidebarPane(environment: environment, onOpenSettings: onOpenSettings)
+                .navigationSplitViewColumnWidth(
+                    min: ColumnWidthPolicy.sidebarMin,
+                    ideal: idealSidebarWidth,
+                    max: ColumnWidthPolicy.sidebarMax
+                )
         } content: {
-            CanvasBrowser(environment: environment, files: visibleFiles)
-                .navigationSplitViewColumnWidth(min: 240, ideal: 276, max: 360)
+            CanvasBrowser(environment: environment, files: files)
+                .navigationSplitViewColumnWidth(
+                    min: ColumnWidthPolicy.listMin,
+                    ideal: idealListWidth,
+                    max: ColumnWidthPolicy.listMax
+                )
         } detail: {
             detail
         }
         .navigationSplitViewStyle(.balanced)
         .background(WindowIdentifying(token: "FolioMain"))
+        .background(
+            SplitViewControllerHost(
+                splitPane: environment.splitPane,
+                idealSidebarWidth: idealSidebarWidth,
+                idealListWidth: idealListWidth,
+                hasWorkspaceContent: !workspace.roots.isEmpty
+            )
+        )
         .alert("Folio", isPresented: alertShown) {
             Button("OK", role: .cancel) { environment.alertMessage = nil }
         } message: {
@@ -56,23 +77,7 @@ struct MainSplitView: View {
                 openWindow(value: identity)
             }
         }
-        .onChange(of: environment.sidebarCollapsed) { _, _ in
-            syncVisibility()
-        }
-        .onChange(of: environment.listCollapsed) { _, _ in
-            syncVisibility()
-        }
         .onAppear { environment.start() }
-    }
-
-    private func syncVisibility() {
-        if environment.listCollapsed {
-            columnVisibility = .detailOnly
-        } else if environment.sidebarCollapsed {
-            columnVisibility = .doubleColumn
-        } else {
-            columnVisibility = .all
-        }
     }
 
     private var detail: some View {
@@ -105,106 +110,15 @@ struct MainSplitView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(FolioPalette.pageSurface(colorScheme))
+        .background(FolioPalette.pageSurface(colorScheme).ignoresSafeArea(edges: .top))
+        .hideWindowToolbarBackground()
         .toolbar {
             detailToolbar
         }
     }
 
-    @ToolbarContentBuilder
-    private var detailToolbar: some ToolbarContent {
-        if #available(macOS 26.0, *) {
-            ToolbarItem(placement: .primaryAction) {
-                Button(action: environment.newCanvas) {
-                    Label("New Canvas", systemImage: "square.and.pencil")
-                }
-                .disabled(workspace.rootURLs.isEmpty)
-                .help("New Canvas")
-            }
-            ToolbarSpacer(.flexible)
-            ToolbarItemGroup(placement: .primaryAction) {
-                exportButton
-                moreMenu
-            }
-            ToolbarSpacer(.fixed)
-            ToolbarItem(placement: .primaryAction) {
-                searchButton
-            }
-        } else {
-            ToolbarItem(placement: .primaryAction) {
-                Button(action: environment.newCanvas) {
-                    Label("New Canvas", systemImage: "square.and.pencil")
-                }
-                .disabled(workspace.rootURLs.isEmpty)
-                .help("New Canvas")
-            }
-            ToolbarItemGroup(placement: .primaryAction) {
-                exportButton
-                moreMenu
-                searchButton
-            }
-        }
-    }
-
-    private var exportButton: some View {
-        Button {
-            environment.exportTarget = documents.activeMainTab
-        } label: {
-            Label("Export", systemImage: "square.and.arrow.up")
-        }
-        .disabled(documents.activeMainTab == nil)
-        .help("Export…")
-    }
-
-    private var moreMenu: some View {
-        Menu {
-            if let session = environment.activeSession() {
-                Button("Zoom to Fit") { session.command("zoomToFit") }
-                Button("Toggle Library") { session.command("toggleLibrary") }
-                Button("Open in New Window") {
-                    if let id = documents.activeMainTab {
-                        documents.moveToNewWindow(id)
-                    }
-                }
-                Divider()
-            }
-            Button(environment.listCollapsed ? "Show Canvas List" : "Hide Canvas List") {
-                environment.listCollapsed.toggle()
-            }
-            Divider()
-            Button("Import Library…", action: environment.importLibrary)
-            Button("Export Library…", action: environment.exportLibrary)
-            Divider()
-            Button("New Folder", action: environment.newFolder)
-            Button("Add Folder…", action: environment.addFolder)
-            Divider()
-            Button("Settings…", action: onOpenSettings)
-            if updates.repository != nil {
-                Button("Check for Updates…") {
-                    onShowUpdateSettings()
-                    Task { await updates.checkManually() }
-                }
-                .disabled(updates.isBusy)
-            }
-        } label: {
-            Label("More", systemImage: "ellipsis")
-        }
-        .menuIndicator(.hidden)
-        .help("More Actions")
-    }
-
-    private var searchButton: some View {
-        Button(action: environment.toggleSearch) {
-            Label("Search", systemImage: "magnifyingglass")
-        }
-        .help("Search Workspace")
-    }
-
     private var canvasColumn: some View {
         VStack(spacing: 0) {
-            if let identity = documents.activeMainTab, let session = documents.session(identity) {
-                SessionStatusHeader(session: session)
-            }
             ConditionalTabBar(
                 tabs: documents.mainTabs,
                 active: documents.activeMainTab,
@@ -244,10 +158,10 @@ struct MainSplitView: View {
                 .font(.system(size: 36, weight: .light))
                 .foregroundStyle(.tertiary)
                 .accessibilityHidden(true)
-            Text("Select a canvas or create a new one")
+            Text("Select an Excalidraw file or create a new one")
                 .font(.callout)
                 .foregroundStyle(.secondary)
-            Button("New Canvas", action: environment.newCanvas)
+            Button("New Excalidraw", action: environment.newCanvas)
                 .buttonStyle(.bordered)
                 .controlSize(.regular)
         }
@@ -258,7 +172,7 @@ struct MainSplitView: View {
         HStack(spacing: 8) {
             WorkspaceSearchField(
                 text: searchText,
-                placeholder: String(localized: "Search canvases by name or text…"),
+                placeholder: String(localized: "Search Excalidraw files by name or text…"),
                 onCancel: { environment.clearSearch() }
             )
             Button("Done", action: environment.clearSearch)
@@ -311,17 +225,120 @@ struct MainSplitView: View {
     }
 }
 
-struct SessionStatusHeader: View {
-    @ObservedObject var session: DocumentSession
+extension MainSplitView {
+    @ToolbarContentBuilder
+    var detailToolbar: some ToolbarContent {
+        if #available(macOS 26.0, *) {
+            DetailShowListToolbar(splitPane: environment.splitPane)
+            ToolbarItem(placement: .primaryAction) {
+                Button(action: environment.newCanvas) {
+                    Label("New Excalidraw", systemImage: "square.and.pencil")
+                }
+                .disabled(workspace.rootURLs.isEmpty)
+                .help("New Excalidraw")
+            }
+            ToolbarSpacer(.flexible)
+            ToolbarItemGroup(placement: .primaryAction) {
+                exportButton
+                moreMenu
+            }
+            ToolbarSpacer(.fixed)
+            ToolbarItem(placement: .primaryAction) {
+                searchButton
+            }
+        } else {
+            DetailShowListToolbar(splitPane: environment.splitPane)
+            ToolbarItem(placement: .primaryAction) {
+                Button(action: environment.newCanvas) {
+                    Label("New Excalidraw", systemImage: "square.and.pencil")
+                }
+                .disabled(workspace.rootURLs.isEmpty)
+                .help("New Excalidraw")
+            }
+            ToolbarItemGroup(placement: .primaryAction) {
+                exportButton
+                moreMenu
+                searchButton
+            }
+        }
+    }
+
+    private var exportButton: some View {
+        Button {
+            environment.exportTarget = documents.activeMainTab
+        } label: {
+            Label("Export", systemImage: "square.and.arrow.up")
+        }
+        .disabled(documents.activeMainTab == nil)
+        .help("Export…")
+    }
+
+    private var moreMenu: some View {
+        Menu {
+            if let session = environment.activeSession() {
+                Button("Zoom to Fit") { session.command("zoomToFit") }
+                Button("Toggle Library") { session.command("toggleLibrary") }
+                Button("Open in New Window") {
+                    if let id = documents.activeMainTab {
+                        documents.moveToNewWindow(id)
+                    }
+                }
+                Divider()
+            }
+            ListToggleMenuButton(splitPane: environment.splitPane)
+            Divider()
+            Button("Import Library…", action: environment.importLibrary)
+            Button("Export Library…", action: environment.exportLibrary)
+            Divider()
+            Button("New Folder", action: environment.newFolder)
+            Button("Add Folder…", action: environment.addFolder)
+            if updates.repository != nil {
+                Divider()
+                Button("Check for Updates…") {
+                    onShowUpdateSettings()
+                    Task { await updates.checkManually() }
+                }
+                .disabled(updates.isBusy)
+            }
+        } label: {
+            Label("More", systemImage: "ellipsis")
+        }
+        .menuIndicator(.hidden)
+        .help("More Actions")
+    }
+
+    private var searchButton: some View {
+        Button(action: environment.toggleSearch) {
+            Label("Search", systemImage: "magnifyingglass")
+        }
+        .help("Search Workspace")
+    }
+}
+
+private struct DetailShowListToolbar: ToolbarContent {
+    @ObservedObject var splitPane: SplitPaneState
+
+    var body: some ToolbarContent {
+        if splitPane.listCollapsed {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    splitPane.setListCollapsed(false)
+                } label: {
+                    Label("Show Excalidraw List", systemImage: "sidebar.left")
+                }
+                .help("Show Excalidraw List")
+            }
+        }
+    }
+}
+
+private struct ListToggleMenuButton: View {
+    @ObservedObject var splitPane: SplitPaneState
 
     var body: some View {
-        Text("\(session.url.deletingPathExtension().lastPathComponent) · \(session.statusLine)")
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-            .frame(maxWidth: .infinity)
-            .padding(.top, 2)
-            .padding(.bottom, 4)
+        Button(splitPane.listCollapsed ? "Show Excalidraw List" : "Hide Excalidraw List") {
+            splitPane.toggleListCollapsed()
+        }
     }
 }
 
@@ -330,30 +347,75 @@ struct CanvasDetailPane: View {
     let onSaveAs: () -> Void
 
     var body: some View {
-        ZStack(alignment: .top) {
-            WebViewContainer(webView: session.runtime.view)
-            if session.sync.phase == .conflict {
-                ConflictBanner(
-                    onSaveAs: onSaveAs,
-                    onLoadDisk: { session.loadDiskVersion() },
-                    onKeepCanvas: { Task { await session.keepCanvasVersion() } },
-                    canLoadDisk: PathStatus.occupied(session.url)
-                )
-            }
-            if let error = session.loadError {
-                HStack(spacing: 8) {
-                    Image(systemName: "exclamationmark.circle.fill")
-                        .foregroundStyle(.red)
-                    Text(error)
-                        .font(.callout)
+        VStack(spacing: 0) {
+            ZStack(alignment: .top) {
+                WebViewContainer(webView: session.runtime.view)
+                if session.sync.phase == .conflict {
+                    ConflictBanner(
+                        onSaveAs: onSaveAs,
+                        onLoadDisk: { session.loadDiskVersion() },
+                        onKeepCanvas: { Task { await session.keepCanvasVersion() } },
+                        canLoadDisk: PathStatus.occupied(session.url)
+                    )
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
-                .padding(12)
+                if let error = session.loadError {
+                    HStack(spacing: 8) {
+                        Image(systemName: "exclamationmark.circle.fill")
+                            .foregroundStyle(.red)
+                        Text(error)
+                            .font(.callout)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+                    .padding(12)
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            HStack(spacing: 8) {
+                Text(displayPath)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(displayPath)
+                Spacer(minLength: 8)
+                Image(systemName: statusSymbol(session))
+                    .font(.caption)
+                    .foregroundStyle(session.sync.phase == .conflict ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                Text(session.statusLine)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 18)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var displayPath: String {
+        let path = session.url.path
+        let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path
+        if path == home {
+            return "~"
+        }
+        let prefix = home + "/"
+        if path.hasPrefix(prefix) {
+            return "~/" + path.dropFirst(prefix.count)
+        }
+        return path
+    }
+
+    private func statusSymbol(_ session: DocumentSession) -> String {
+        switch session.sync.phase {
+        case .saving, .dirty, .closing:
+            "arrow.triangle.2.circlepath"
+        case .conflict:
+            "exclamationmark.triangle.fill"
+        case .clean:
+            "checkmark.circle.fill"
+        }
     }
 }
 

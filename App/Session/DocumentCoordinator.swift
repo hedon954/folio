@@ -17,6 +17,8 @@ final class DocumentCoordinator: ObservableObject, WorkspaceFileGuard {
     var libraryJSON: () -> String = { "[]" }
     var onLibraryChanged: () -> Void = {}
     var onDocumentSaved: (URL) -> Void = { _ in }
+    var onFileMoved: (URL, URL) -> Void = { _, _ in }
+    var onActiveFileChange: (URL?) -> Void = { _ in }
 
     func session(_ identity: FileIdentity) -> DocumentSession? {
         sessions[identity]
@@ -46,6 +48,7 @@ final class DocumentCoordinator: ObservableObject, WorkspaceFileGuard {
             mainTabs.append(identity)
         }
         activeMainTab = identity
+        onActiveFileChange(sessions[identity]?.url)
         NSApp.windows.first { $0.identifier?.rawValue == "FolioMain" }?.makeKeyAndOrderFront(nil)
     }
 
@@ -62,6 +65,7 @@ final class DocumentCoordinator: ObservableObject, WorkspaceFileGuard {
         if activeMainTab == identity {
             activeMainTab = mainTabs.last
         }
+        onActiveFileChange(activeMainTab.flatMap { sessions[$0]?.url })
         return true
     }
 
@@ -85,6 +89,13 @@ final class DocumentCoordinator: ObservableObject, WorkspaceFileGuard {
         }
     }
 
+    func broadcastLanguage() {
+        let language = CanvasLanguage.current
+        for session in sessions.values {
+            session.setLanguage(language)
+        }
+    }
+
     func broadcastLibrary() {
         for session in sessions.values {
             session.syncLibrary()
@@ -101,19 +112,27 @@ final class DocumentCoordinator: ObservableObject, WorkspaceFileGuard {
     func noteMoved(from: URL, to: URL) {
         let source = canonicalPath(from)
         let destination = to.standardizedFileURL.resolvingSymlinksInPath()
-        guard let session = sessions.values.first(where: { canonicalPath($0.url) == source }) else { return }
-        let old = session.identity
-        session.relocate(to: destination)
-        if let newIdentity = try? FileIdentity.resolve(url: destination), newIdentity != old {
-            sessions[old] = nil
-            session.identity = newIdentity
-            sessions[newIdentity] = session
-            mainTabs = mainTabs.map { $0 == old ? newIdentity : $0 }
-            standalone = standalone.map { $0 == old ? newIdentity : $0 }
-            if activeMainTab == old {
-                activeMainTab = newIdentity
+        if let session = sessions.values.first(where: { canonicalPath($0.url) == source }) {
+            let old = session.identity
+            session.relocate(to: destination)
+            if let newIdentity = try? FileIdentity.resolve(url: destination), newIdentity != old {
+                sessions[old] = nil
+                session.identity = newIdentity
+                sessions[newIdentity] = session
+                mainTabs = mainTabs.map { $0 == old ? newIdentity : $0 }
+                standalone = standalone.map { $0 == old ? newIdentity : $0 }
+                if activeMainTab == old {
+                    activeMainTab = newIdentity
+                }
             }
         }
+        onFileMoved(from, destination)
+        onActiveFileChange(activeMainTab.flatMap { sessions[$0]?.url })
+    }
+
+    func session(at url: URL) -> DocumentSession? {
+        let path = canonicalPath(url)
+        return sessions.values.first { canonicalPath($0.url) == path }
     }
 
     func noteDeleted(_ url: URL) {
@@ -187,6 +206,9 @@ final class DocumentCoordinator: ObservableObject, WorkspaceFileGuard {
             if !standalone.contains(identity) {
                 standalone.append(identity)
             }
+        }
+        if placement != .newWindow {
+            onActiveFileChange(sessions[identity]?.url)
         }
     }
 

@@ -13,11 +13,19 @@ final class WorkspaceStore: ObservableObject {
     @Published private(set) var roots: [FolderNode] = []
     @Published private(set) var rootURLs: [URL] = []
     @Published private(set) var scanning = false
-    @Published var selectedFolder: URL?
+    @Published private var canvasesByFolder: [String: [CanvasFile]] = [:]
+    @Published var selectedFolder: URL? {
+        didSet { persistSelection() }
+    }
+
     weak var fileGuard: WorkspaceFileGuard?
     var emptyCanvasData: () throws -> Data
+    var onRefreshed: () -> Void = {}
     private let defaults: UserDefaults
     private let rootsKey = "workspaceRoots"
+    private let folderKey = "selectedFolder"
+    private let fileKey = "lastMainFile"
+    private var suppressSelectionPersist = false
 
     init(defaults: UserDefaults = AppLocations.preferences, emptyCanvasData: @escaping () throws -> Data = { Data("{}".utf8) }) {
         self.defaults = defaults
@@ -26,24 +34,71 @@ final class WorkspaceStore: ObservableObject {
         rootURLs = stored
             .map { URL(fileURLWithPath: $0, isDirectory: true).standardizedFileURL.resolvingSymlinksInPath() }
             .filter { PathStatus.isDirectory($0) }
+        suppressSelectionPersist = true
+        if let path = defaults.string(forKey: folderKey) {
+            let folder = URL(fileURLWithPath: path, isDirectory: true).standardizedFileURL
+            if PathStatus.isDirectory(folder) {
+                selectedFolder = folder
+            }
+        }
+        suppressSelectionPersist = false
         if rootURLs.count != stored.count {
             persist()
         }
+    }
+
+    func rememberMainFile(_ url: URL?) {
+        if let url {
+            defaults.set(url.standardizedFileURL.path, forKey: fileKey)
+        } else {
+            defaults.removeObject(forKey: fileKey)
+        }
+    }
+
+    func restoredMainFile() -> URL? {
+        guard let path = defaults.string(forKey: fileKey) else { return nil }
+        let url = URL(fileURLWithPath: path).standardizedFileURL
+        guard PathStatus.occupied(url),
+              url.pathExtension.lowercased() == "excalidraw",
+              contains(url.deletingLastPathComponent())
+        else { return nil }
+        return url
     }
 
     func refresh() {
         scanning = true
         let urls = rootURLs
         Task.detached { [urls] in
-            let trees = urls.map { WorkspaceScanner.folderTree(root: $0) }
+            let snapshot = WorkspaceScanner.snapshot(roots: urls)
             await MainActor.run {
-                self.roots = trees
+                self.roots = snapshot.trees
+                self.canvasesByFolder = snapshot.canvasesByFolder
+                if let selected = self.selectedFolder, !self.contains(selected) {
+                    self.selectedFolder = nil
+                }
                 if self.selectedFolder == nil {
-                    self.selectedFolder = urls.first
+                    self.selectedFolder = Self.defaultFolder(in: snapshot.trees) ?? urls.first
+                } else if let selected = self.selectedFolder,
+                          self.isRoot(selected),
+                          let child = snapshot.trees
+                              .first(where: { $0.url.path == selected.standardizedFileURL.path })?
+                              .children.first?.url
+                {
+                    self.selectedFolder = child
                 }
                 self.scanning = false
+                self.onRefreshed()
             }
         }
+    }
+
+    private static func defaultFolder(in trees: [FolderNode]) -> URL? {
+        for tree in trees {
+            if let firstChild = tree.children.first {
+                return firstChild.url
+            }
+        }
+        return trees.first?.url
     }
 
     func addRoot(_ url: URL) {
@@ -68,6 +123,10 @@ final class WorkspaceStore: ObservableObject {
 
     func canvases(in folder: URL?) -> [CanvasFile] {
         guard let folder else { return [] }
+        let key = folder.standardizedFileURL.path
+        if let cached = canvasesByFolder[key] {
+            return cached
+        }
         return WorkspaceScanner.canvases(in: folder)
     }
 
@@ -145,7 +204,23 @@ final class WorkspaceStore: ObservableObject {
         }
     }
 
+    private func contains(_ folder: URL) -> Bool {
+        let path = folder.standardizedFileURL.path
+        return rootURLs.contains { root in
+            path == root.path || path.hasPrefix(root.path + "/")
+        }
+    }
+
     private func persist() {
         defaults.set(rootURLs.map(\.path), forKey: rootsKey)
+    }
+
+    private func persistSelection() {
+        guard !suppressSelectionPersist else { return }
+        if let selectedFolder {
+            defaults.set(selectedFolder.standardizedFileURL.path, forKey: folderKey)
+        } else {
+            defaults.removeObject(forKey: folderKey)
+        }
     }
 }

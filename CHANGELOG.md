@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+## [0.0.2] - 2026-12-03
+
+- Fill the rounded app icon tile cleanly in Finder, the Dock, and app windows with no border gap.
+- Start the folder list inside workspace roots so the root itself does not add a level of indentation, and keep folder context menus focused on file and folder actions.
+- Refine the native three-column layout: place Settings at the lower right of the folder column, keep Add Folder beside the sidebar collapse button, move the file count to the bottom of the file list, draw a full-height vertical divider separating the file list as an independent column, support collapsing the file list for full-width drawing, and size the initial column widths to the longest visible folder and file names so the canvas gets maximum space.
+- Create folders from the folder column's empty area and Excalidraw files from the file column's empty area.
+- Reopen the last selected folder and main-window Excalidraw file on launch.
+- Use consistent Excalidraw wording across the interface and keep the shell and embedded Excalidraw canvas synchronized with the system language in English, Simplified Chinese, and Traditional Chinese, including canvas menus and labels left untranslated upstream.
+- Show the open file's path above the bottom edge (with the home directory abbreviated as `~`) and its live save state at the lower right.
+- Keep long folder, file, tab, and reference names on one line with full-text hover tooltips.
+- Remember the last chosen text font family for new text elements.
+- Link Excalidraw files to one another via `folioReferences`, expand file rows to inspect outgoing and incoming references, and automatically update clean relative links on rename or move.
+- Compatibility and distribution: requires macOS 14.0 or later (Universal binary for Apple Silicon and Intel), remains fully offline for drawing, fonts, export, and thumbnails, and is ad hoc signed (not notarized).
+
 ## [0.0.1] - 2026-12-02
 
 - Open one or more local folders and edit `.excalidraw` files offline. The file on disk is the only copy of the drawing.

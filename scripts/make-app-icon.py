@@ -15,6 +15,9 @@ PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "--fill":
+        fill_existing(Path(sys.argv[2]), Path(sys.argv[3]) if len(sys.argv) > 3 else None)
+        return
     source = resolve_source()
     output = resolve_output()
     width, height, pixels = load_rgba(source)
@@ -63,6 +66,134 @@ def load_rgba(path):
         png = Path(temporary) / "source.png"
         run_sips("-s", "format", "png", str(path), "--out", str(png))
         return decode_png(png.read_bytes())
+
+
+def fill_existing(source, output):
+    destination = output or source.parent
+    width, height, pixels = decode_png(source.read_bytes())
+    filled = expand_to_fill(width, height, pixels)
+    master = encode_png(width, height, filled)
+    with tempfile.TemporaryDirectory() as temporary:
+        master_path = Path(temporary) / "icon-master.png"
+        master_path.write_bytes(master)
+        for size in SIZES:
+            icon = destination / f"icon_{size}.png"
+            if size == width == height:
+                icon.write_bytes(master)
+            else:
+                run_sips("-z", str(size), str(size), str(master_path), "--out", str(icon))
+    print(f"Filled {len(SIZES)} icons in {destination}")
+
+
+def expand_to_fill(width, height, pixels):
+    min_x, min_y, max_x, max_y = width, height, 0, 0
+    found = False
+    for y in range(height):
+        for x in range(width):
+            if pixels[(y * width + x) * 4 + 3] < 240:
+                continue
+            found = True
+            min_x = min(min_x, x)
+            min_y = min(min_y, y)
+            max_x = max(max_x, x)
+            max_y = max(max_y, y)
+    if not found:
+        return pixels
+    inset = max(2, min(max_x - min_x, max_y - min_y) // 180)
+    min_x += inset
+    max_x -= inset
+    min_y += inset
+    max_y -= inset
+    content_width = max_x - min_x + 1
+    content_height = max_y - min_y + 1
+    scale_x = width / content_width
+    scale_y = height / content_height
+    output = bytearray(width * height * 4)
+    for y in range(height):
+        source_y = min_y + (y + 0.5) / scale_y - 0.5
+        for x in range(width):
+            source_x = min_x + (x + 0.5) / scale_x - 0.5
+            write_pixel(output, (y * width + x) * 4, sample(pixels, width, height, source_x, source_y))
+    fill_transparent_corners(width, height, output)
+    return output
+
+
+def fill_transparent_corners(width, height, pixels):
+    mid_y = height // 2
+    for x in range(width):
+        first_solid = None
+        for y in range(height):
+            if pixels[(y * width + x) * 4 + 3] >= 245:
+                first_solid = y
+                break
+        last_solid = None
+        for y in range(height - 1, -1, -1):
+            if pixels[(y * width + x) * 4 + 3] >= 245:
+                last_solid = y
+                break
+        if first_solid is None or last_solid is None:
+            continue
+        top_y = min(mid_y, first_solid + 32)
+        bot_y = max(mid_y, last_solid - 32)
+        top_color = tuple(pixels[(top_y * width + x) * 4 : (top_y * width + x) * 4 + 3]) + (255,)
+        bot_color = tuple(pixels[(bot_y * width + x) * 4 : (bot_y * width + x) * 4 + 3]) + (255,)
+        for y in range(height):
+            offset = (y * width + x) * 4
+            alpha = pixels[offset + 3]
+            if alpha >= 250:
+                pixels[offset + 3] = 255
+            else:
+                fill = top_color if y < mid_y else bot_color
+                t = alpha / 255.0
+                blended = (
+                    clamp(round_half_up(pixels[offset] * t + fill[0] * (1 - t))),
+                    clamp(round_half_up(pixels[offset + 1] * t + fill[1] * (1 - t))),
+                    clamp(round_half_up(pixels[offset + 2] * t + fill[2] * (1 - t))),
+                    255,
+                )
+                write_pixel(pixels, offset, blended)
+    # Handle any leftmost/rightmost column that had no opaque pixel at all.
+    for x in range(width):
+        if pixels[(mid_y * width + x) * 4 + 3] == 255:
+            continue
+        nearest = None
+        for delta in range(1, width):
+            for candidate in (x - delta, x + delta):
+                if 0 <= candidate < width and pixels[(mid_y * width + candidate) * 4 + 3] == 255:
+                    nearest = candidate
+                    break
+            if nearest is not None:
+                break
+        if nearest is None:
+            continue
+        for y in range(height):
+            src = (y * width + nearest) * 4
+            dst = (y * width + x) * 4
+            write_pixel(pixels, dst, (pixels[src], pixels[src + 1], pixels[src + 2], 255))
+
+
+def sample(pixels, width, height, x, y):
+    if x < 0 or y < 0 or x >= width - 1 or y >= height - 1:
+        return (0, 0, 0, 0)
+    x0 = int(x)
+    y0 = int(y)
+    tx = x - x0
+    ty = y - y0
+
+    def pixel(px, py):
+        offset = (py * width + px) * 4
+        return pixels[offset : offset + 4]
+
+    def mix(channel):
+        value = (
+            pixel(x0, y0)[channel] * (1 - tx) * (1 - ty)
+            + pixel(x0 + 1, y0)[channel] * tx * (1 - ty)
+            + pixel(x0, y0 + 1)[channel] * (1 - tx) * ty
+            + pixel(x0 + 1, y0 + 1)[channel] * tx * ty
+        )
+        return clamp(round_half_up(value))
+
+    return tuple(mix(channel) for channel in range(4))
 
 
 def remove_backdrop(width, height, pixels):

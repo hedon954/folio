@@ -18,12 +18,12 @@ struct ExportSheet: View {
         Form {
             Picker("Background", selection: $options.background) {
                 Text("Transparent").tag("transparent")
-                Text("Keep canvas background").tag("canvas")
+                Text("Keep Excalidraw background").tag("canvas")
             }
             Picker("Theme", selection: $options.theme) {
                 Text("Light").tag("light")
                 Text("Dark").tag("dark")
-                Text("Match canvas").tag("current")
+                Text("Match Excalidraw").tag("current")
             }
             Toggle("Embed scene", isOn: $options.embedScene)
             if let notice {

@@ -43,7 +43,7 @@ final class DocumentSession: ObservableObject {
         case let .silentReload(hash):
             reloadFromDisk(expectedHash: hash)
         case .conflict:
-            statusLine = String(localized: "This canvas changed on disk.")
+            statusLine = String(localized: "This Excalidraw file changed on disk.")
         }
     }
 
@@ -147,15 +147,54 @@ final class DocumentSession: ObservableObject {
 
     private func sendLoad(sceneJSON: String) {
         let appearance = CanvasAppearance.current()
-        runtime.send([
+        var payload: [String: Any] = [
             "type": "load",
             "sessionId": sessionID,
             "epoch": epoch,
             "sceneJson": sceneJSON,
             "theme": appearance.theme,
             "accentColor": appearance.accent,
-            "libraryItems": libraryJSON()
-        ])
+            "libraryItems": libraryJSON(),
+            "language": CanvasLanguage.current
+        ]
+        if let family = FontPreference.remembered() {
+            payload["preferredFontFamily"] = family
+        }
+        runtime.send(payload)
+    }
+
+    func setLanguage(_ language: String) {
+        runtime.send(["type": "setLanguage", "language": language])
+    }
+
+    func adoptReferenceFile(hash: String, edges: [ExcalidrawReferences.Edge]) {
+        sync.acceptDisk(hash: hash)
+        var payload: [String: Any] = [
+            "type": "setExtra",
+            "key": ExcalidrawReferences.storageKey,
+            "save": false
+        ]
+        if edges.isEmpty {
+            payload["value"] = NSNull()
+        } else {
+            payload["value"] = edges.map { ["path": $0.relativePath] }
+        }
+        runtime.send(payload)
+    }
+
+    func saveReferenceEdit(_ document: ExcalidrawDocument) {
+        let edges = ExcalidrawReferences.edges(in: document)
+        var payload: [String: Any] = [
+            "type": "setExtra",
+            "key": ExcalidrawReferences.storageKey,
+            "save": true
+        ]
+        if edges.isEmpty {
+            payload["value"] = NSNull()
+        } else {
+            payload["value"] = edges.map { ["path": $0.relativePath] }
+        }
+        runtime.send(payload)
     }
 
     private func pumpSave(force: Bool) {
@@ -184,7 +223,7 @@ final class DocumentSession: ObservableObject {
         case .conflict:
             sync = DocumentSync(phase: .conflict, lastSyncedDiskHash: sync.lastSyncedDiskHash)
             pendingJSON = json
-            statusLine = String(localized: "This canvas changed on disk.")
+            statusLine = String(localized: "This Excalidraw file changed on disk.")
         case .failed:
             sync.saveFailed()
             pendingJSON = json
@@ -243,6 +282,8 @@ extension DocumentSession: CanvasRuntimeDelegate {
             if let waiter = exportWaiters.removeValue(forKey: requestID) {
                 waiter.resume(returning: message)
             }
+        case let .fontFamily(family):
+            FontPreference.remember(family)
         case let .failed(text):
             loadError = text
         }

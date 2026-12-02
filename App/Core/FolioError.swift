@@ -16,7 +16,7 @@ extension FolioError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidDocument:
-            String(localized: "This canvas file cannot be read.")
+            String(localized: "This Excalidraw file cannot be read.")
         case let .unresolvableFileIdentity(path):
             String(localized: "The file could not be identified: \(path)")
         case .invalidName:

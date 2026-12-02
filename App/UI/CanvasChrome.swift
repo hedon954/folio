@@ -1,6 +1,5 @@
 import AppKit
 import SwiftUI
-import WebKit
 
 enum FolioPalette {
     static func sidebarSurface(_ scheme: ColorScheme) -> Color {
@@ -43,37 +42,24 @@ struct WindowIdentifying: NSViewRepresentable {
 
     private func configure(_ window: NSWindow?) {
         guard let window else { return }
-        window.identifier = NSUserInterfaceItemIdentifier(token)
-        if token == "FolioMain" {
+        let identifier = NSUserInterfaceItemIdentifier(token)
+        if window.identifier != identifier {
+            window.identifier = identifier
+        }
+        if token == "FolioMain", window.titlebarSeparatorStyle != .none {
             window.titlebarSeparatorStyle = .none
         }
     }
 }
 
-struct WebViewContainer: NSViewRepresentable {
-    let webView: WKWebView
-
-    func makeNSView(context: Context) -> NSView {
-        let host = NSView()
-        attach(webView, to: host)
-        return host
-    }
-
-    func updateNSView(_ nsView: NSView, context: Context) {
-        attach(webView, to: nsView)
-    }
-
-    private func attach(_ webView: WKWebView, to host: NSView) {
-        guard webView.superview !== host else { return }
-        webView.removeFromSuperview()
-        webView.translatesAutoresizingMaskIntoConstraints = false
-        host.addSubview(webView)
-        NSLayoutConstraint.activate([
-            webView.leadingAnchor.constraint(equalTo: host.leadingAnchor),
-            webView.trailingAnchor.constraint(equalTo: host.trailingAnchor),
-            webView.topAnchor.constraint(equalTo: host.topAnchor),
-            webView.bottomAnchor.constraint(equalTo: host.bottomAnchor)
-        ])
+extension View {
+    @ViewBuilder
+    func hideWindowToolbarBackground() -> some View {
+        if #available(macOS 15.0, *) {
+            toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        } else {
+            toolbarBackground(.hidden, for: .windowToolbar)
+        }
     }
 }
 
@@ -206,12 +192,12 @@ struct ConflictBanner: View {
         HStack(spacing: 12) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(.orange)
-            Text("This canvas changed on disk.")
+            Text("This Excalidraw file changed on disk.")
                 .font(.callout.weight(.medium))
             Spacer()
-            Button("Save Canvas As…", action: onSaveAs)
+            Button("Save Excalidraw As…", action: onSaveAs)
             Button("Load Disk Version", action: onLoadDisk).disabled(!canLoadDisk)
-            Button("Keep Canvas Version", action: onKeepCanvas)
+            Button("Keep Excalidraw Version", action: onKeepCanvas)
                 .buttonStyle(.borderedProminent)
         }
         .controlSize(.small)
@@ -264,6 +250,7 @@ struct ConditionalTabBar: View {
                     .font(.subheadline.weight(isActive ? .semibold : .regular))
                     .foregroundStyle(isActive ? Color.accentColor : Color.primary)
                     .lineLimit(1)
+                    .help(title(tab))
             }
             .buttonStyle(.plain)
             Button {

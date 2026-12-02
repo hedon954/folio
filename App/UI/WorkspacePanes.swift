@@ -4,40 +4,61 @@ import SwiftUI
 struct SidebarPane: View {
     @ObservedObject var environment: AppEnvironment
     @ObservedObject var workspace: WorkspaceStore
+    let onOpenSettings: () -> Void
 
-    init(environment: AppEnvironment) {
+    init(environment: AppEnvironment, onOpenSettings: @escaping () -> Void = {}) {
         self.environment = environment
         workspace = environment.workspace
+        self.onOpenSettings = onOpenSettings
     }
 
     var body: some View {
         List(selection: folderSelection) {
-            OutlineGroup(workspace.roots, children: \.outlineChildren) { node in
-                FolderRow(node: node, environment: environment, workspace: workspace)
+            ForEach(workspace.roots) { root in
+                if workspace.roots.count > 1 {
+                    Section(root.name) {
+                        folderTree(root.children)
+                    }
+                } else {
+                    folderTree(root.children)
+                }
             }
         }
         .listStyle(.sidebar)
-        .safeAreaInset(edge: .bottom) {
-            if workspace.scanning {
-                HStack(spacing: 6) {
+        .contextMenu {
+            if let root = environment.rootForBlankMenu() {
+                Button("New Folder") { environment.newFolder(in: root) }
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            HStack(spacing: 6) {
+                if workspace.scanning {
                     ProgressView()
                         .controlSize(.mini)
                     Text("Scanning…")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    Spacer()
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
+                Spacer(minLength: 0)
+                Button(action: onOpenSettings) {
+                    Image(systemName: "gearshape")
+                        .imageScale(.medium)
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help("Settings…")
             }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
         }
         .toolbar {
-            ToolbarItem(placement: .automatic) {
-                Button(action: environment.addFolder) {
-                    Label("Add Folder", systemImage: "folder.badge.plus")
-                }
-                .help("Add Folder…")
-            }
+            SidebarAddFolderToolbar(splitPane: environment.splitPane, action: environment.addFolder)
+        }
+    }
+
+    private func folderTree(_ nodes: [FolderNode]) -> some View {
+        OutlineGroup(nodes, children: \.outlineChildren) { node in
+            FolderRow(node: node, environment: environment, workspace: workspace)
         }
     }
 
@@ -68,6 +89,7 @@ struct FolderRow: View {
             } else {
                 Text(node.name)
                     .lineLimit(1)
+                    .help(node.name)
             }
             Spacer(minLength: 8)
             Text("\(workspace.canvases(in: node.url).count)")
@@ -87,14 +109,12 @@ struct FolderRow: View {
 
     @ViewBuilder
     private func folderMenu(_ url: URL) -> some View {
-        Button("New Canvas") { make(in: url, canvas: true) }
+        Button("New Excalidraw") { make(in: url, canvas: true) }
         Button("New Folder") { make(in: url, canvas: false) }
         Divider()
         if !workspace.isRoot(url) {
             Button("Rename") { environment.beginRename(url) }
             Button("Move to Trash") { environment.confirmTrash(url) }
-        } else {
-            Button("Remove from Workspace") { workspace.removeRoot(url) }
         }
         Button("Show in Finder") { workspace.reveal(url) }
     }
@@ -110,6 +130,7 @@ struct FolderRow: View {
 }
 
 struct CanvasBrowser: View {
+    @State private var expandedReferences: Set<String> = []
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var environment: AppEnvironment
     @ObservedObject var workspace: WorkspaceStore
@@ -130,7 +151,7 @@ struct CanvasBrowser: View {
             if workspace.selectedFolder == nil, !searching {
                 emptyState("No Folder Selected")
             } else if files.isEmpty {
-                emptyState(searching ? "No Matching Canvases" : "No Canvases")
+                emptyState(LocalizedStringKey(searching ? "No Matching Excalidraw Files" : "No Excalidraw Files"))
             } else {
                 ScrollView {
                     notes
@@ -138,22 +159,40 @@ struct CanvasBrowser: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(FolioPalette.pageSurface(colorScheme))
-        .navigationTitle(searching ? "Search Results" : (workspace.selectedFolder?.lastPathComponent ?? "Folio"))
-        .navigationSubtitle(subtitleText)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Button("New Canvas", action: environment.newCanvas)
-                    Button("New Folder", action: environment.newFolder)
-                    Divider()
-                    Button("Add Folder…", action: environment.addFolder)
-                } label: {
-                    Label("More", systemImage: "ellipsis")
-                }
-                .menuIndicator(.hidden)
-                .help("Folder Actions")
+        .background(FolioPalette.pageSurface(colorScheme).ignoresSafeArea(edges: .top))
+        .overlay(alignment: .trailing) {
+            Rectangle()
+                .fill(Color(nsColor: .separatorColor))
+                .frame(width: 1)
+                .ignoresSafeArea(edges: .top)
+        }
+        .hideWindowToolbarBackground()
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            HStack {
+                Spacer(minLength: 0)
+                Text(subtitleText)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
             }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+        }
+        .contextMenu {
+            if workspace.selectedFolder != nil {
+                Button("New Excalidraw", action: environment.newCanvas)
+            }
+        }
+        .navigationTitle(searching ? String(localized: "Search Results") : (workspace.selectedFolder?.lastPathComponent ?? "Folio"))
+        .toolbar {
+            CanvasBrowserToolbar(
+                splitPane: environment.splitPane,
+                onNewCanvas: environment.newCanvas,
+                onNewFolder: environment.newFolder,
+                onAddFolder: environment.addFolder,
+                onHideList: { environment.setListCollapsed(true) }
+            )
         }
     }
 
@@ -163,53 +202,88 @@ struct CanvasBrowser: View {
 
     private var subtitleText: String {
         if searching {
-            return "\(files.count) \(files.count == 1 ? "result" : "results")"
+            return files.count == 1
+                ? String(localized: "1 result")
+                : String(localized: "\(files.count) results")
         }
-        guard workspace.selectedFolder != nil else { return "No Folder" }
-        return "\(files.count) \(files.count == 1 ? "canvas" : "canvases")"
+        guard workspace.selectedFolder != nil else { return String(localized: "No Folder") }
+        return files.count == 1
+            ? String(localized: "1 Excalidraw file")
+            : String(localized: "\(files.count) Excalidraw files")
     }
 
     private var notes: some View {
-        LazyVStack(alignment: .leading, spacing: 4) {
+        let openPath = documents.activeMainTab
+            .flatMap { documents.session($0)?.url.standardizedFileURL.path }
+        return LazyVStack(alignment: .leading, spacing: 4) {
             ForEach(files) { file in
-                noteCard(file)
+                noteCard(file, openPath: openPath)
             }
         }
         .padding(.top, 8)
         .padding(.bottom, 12)
     }
 
-    private func emptyState(_ text: String) -> some View {
+    private func emptyState(_ text: LocalizedStringKey) -> some View {
         VStack(spacing: 8) {
             Spacer()
             Text(text)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             if workspace.selectedFolder != nil, !searching {
-                Button("New Canvas", action: environment.newCanvas)
+                Button("New Excalidraw", action: environment.newCanvas)
                     .buttonStyle(.bordered)
                     .controlSize(.small)
             }
             Spacer()
         }
         .frame(maxWidth: .infinity)
+        .contextMenu {
+            Button("New Excalidraw", action: environment.newCanvas)
+                .disabled(workspace.selectedFolder == nil)
+        }
     }
 
-    private func noteCard(_ file: CanvasFile) -> some View {
-        let openPath = documents.activeMainTab
-            .flatMap { documents.session($0)?.url.standardizedFileURL.resolvingSymlinksInPath().path }
-        let selected = openPath == file.url.standardizedFileURL.resolvingSymlinksInPath().path
-        return Group {
-            if environment.isRenaming(file.url) {
-                cardContent(file, selected: selected)
-            } else {
-                Button {
-                    let commandHeld = NSApp.currentEvent?.modifierFlags.contains(.command) == true
-                    _ = documents.open(url: file.url, placement: commandHeld ? .newTab : .current)
-                } label: {
-                    cardContent(file, selected: selected)
+    private func noteCard(_ file: CanvasFile, openPath: String?) -> some View {
+        let selected = openPath == file.url.standardizedFileURL.path
+        let references = environment.references.items(for: file.url)
+        let expanded = expandedReferences.contains(file.url.path)
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 2) {
+                if !references.isEmpty {
+                    Button {
+                        if expanded {
+                            expandedReferences.remove(file.url.path)
+                        } else {
+                            expandedReferences.insert(file.url.path)
+                        }
+                    } label: {
+                        Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 14, height: 14)
+                    }
+                    .buttonStyle(.plain)
+                    .help(LocalizedStringKey(expanded ? "Hide References" : "Show References"))
                 }
-                .buttonStyle(.plain)
+                Group {
+                    if environment.isRenaming(file.url) {
+                        cardContent(file, selected: selected)
+                    } else {
+                        Button {
+                            let commandHeld = NSApp.currentEvent?.modifierFlags.contains(.command) == true
+                            _ = documents.open(url: file.url, placement: commandHeld ? .newTab : .current)
+                        } label: {
+                            cardContent(file, selected: selected)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            if expanded {
+                ForEach(references) { item in
+                    referenceRow(item)
+                }
             }
         }
         .padding(.horizontal, 10)
@@ -220,9 +294,52 @@ struct CanvasBrowser: View {
             Button("Rename") { environment.beginRename(file.url) }
             Button("Move to Trash") { environment.confirmTrash(file.url) }
             Button("Show in Finder") { workspace.reveal(file.url) }
+            Divider()
+            Button("Add Reference…") { environment.addReference(from: file.url) }
         }
         .onDrag { NSItemProvider(object: file.url as NSURL) }
         .onAppear { thumbnails.request(file.url) }
+    }
+
+    private func referenceRow(_ item: ExcalidrawReferences.Item) -> some View {
+        let symbol = item.missing
+            ? "exclamationmark.triangle"
+            : (item.direction == .incoming ? "arrow.turn.up.left" : "arrow.turn.down.right")
+        return HStack(spacing: 6) {
+            Image(systemName: symbol)
+                .font(.caption2)
+                .foregroundStyle(item.missing ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+            Text(item.name)
+                .font(.callout)
+                .lineLimit(1)
+                .help(item.name)
+            if item.missing {
+                Text("Unavailable")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else if item.direction == .incoming {
+                Text("Referenced by")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.leading, 28)
+        .padding(.vertical, 3)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            guard !item.missing else { return }
+            _ = documents.open(url: item.url, placement: .current)
+        }
+        .contextMenu {
+            if !item.missing {
+                Button("Open") { _ = documents.open(url: item.url, placement: .current) }
+            }
+            Button("Remove Reference") { environment.removeReference(owner: item.owner, target: item.linkedURL) }
+            if item.direction == .outgoing {
+                Button("Choose Another File…") { environment.retargetReference(owner: item.owner, target: item.linkedURL) }
+            }
+        }
     }
 
     private func cardContent(_ file: CanvasFile, selected: Bool) -> some View {
@@ -276,6 +393,8 @@ struct CanvasBrowser: View {
             )
         } else {
             Text(file.name)
+                .lineLimit(1)
+                .help(file.name)
         }
     }
 
@@ -301,5 +420,54 @@ struct CanvasBrowser: View {
                 .strokeBorder(FolioPalette.chromeBorder(colorScheme))
         )
         .accessibilityHidden(true)
+    }
+}
+
+private struct SidebarAddFolderToolbar: ToolbarContent {
+    @ObservedObject var splitPane: SplitPaneState
+    let action: () -> Void
+
+    var body: some ToolbarContent {
+        if !splitPane.sidebarCollapsed {
+            if #available(macOS 26.0, *) {
+                ToolbarSpacer(.flexible)
+            }
+            ToolbarItem(placement: .automatic) {
+                Button(action: action) {
+                    Label("Add Folder", systemImage: "folder.badge.plus")
+                        .offset(x: 10)
+                }
+                .help("Add Folder…")
+            }
+        }
+    }
+}
+
+private struct CanvasBrowserToolbar: ToolbarContent {
+    @ObservedObject var splitPane: SplitPaneState
+    let onNewCanvas: () -> Void
+    let onNewFolder: () -> Void
+    let onAddFolder: () -> Void
+    let onHideList: () -> Void
+
+    var body: some ToolbarContent {
+        if !splitPane.listCollapsed {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Menu {
+                    Button("New Excalidraw", action: onNewCanvas)
+                    Button("New Folder", action: onNewFolder)
+                    Divider()
+                    Button("Add Folder…", action: onAddFolder)
+                } label: {
+                    Label("New", systemImage: "plus")
+                }
+                .menuIndicator(.hidden)
+                .help("New")
+                Button(action: onHideList) {
+                    Label("Hide Excalidraw List", systemImage: "sidebar.left")
+                }
+                .help("Hide Excalidraw List")
+            }
+        }
     }
 }

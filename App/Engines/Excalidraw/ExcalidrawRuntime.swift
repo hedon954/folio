@@ -8,6 +8,7 @@ enum CanvasInbound: Equatable {
     case change(sessionID: String, epoch: Int64, sceneJSON: String)
     case flushed(sessionID: String, epoch: Int64, requestID: String, sceneJSON: String, isDirty: Bool)
     case exportResponse(requestID: String, svg: String?, base64: String?, elementCount: Int, error: String?)
+    case fontFamily(Int)
     case failed(String)
 }
 
@@ -161,6 +162,8 @@ final class ExcalidrawRuntime: NSObject, WKScriptMessageHandler, WKNavigationDel
             )
         case "error":
             return .failed(body["message"] as? String ?? "The drawing engine failed.")
+        case "fontFamily":
+            return .fontFamily((body["family"] as? NSNumber)?.intValue ?? 0)
         default:
             return .failed("Unknown message \(type)")
         }

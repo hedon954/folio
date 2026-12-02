@@ -1,10 +1,11 @@
 import "./assetPath"
-import { Excalidraw, exportToBlob, exportToCanvas, exportToSvg } from "@excalidraw/excalidraw"
+import { Excalidraw, MainMenu, exportToBlob, exportToCanvas, exportToSvg } from "@excalidraw/excalidraw"
 import "@excalidraw/excalidraw/index.css"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { resolveExportElements } from "./exporter"
-import { captureExtras, isSubstantiveChange, serializeScene, type SceneAppState, type SceneElement } from "./scene"
+import { excalidrawLanguage, excalidrawLinksTitle } from "./language"
+import { captureExtras, sameWatchedAppState, sceneFingerprint, serializeScene, usableFontFamily, type SceneAppState, type SceneElement } from "./scene"
 
 type BinaryFiles = Record<string, { id: string; dataURL: string; mimeType: string }>
 
@@ -22,6 +23,11 @@ type Inbound = {
   scope?: string
   background?: string
   embedScene?: boolean
+  preferredFontFamily?: number
+  language?: string
+  key?: string
+  value?: unknown
+  save?: boolean
 }
 
 declare global {
@@ -51,16 +57,25 @@ function CanvasApp() {
   const epochRef = useRef(0)
   const extrasRef = useRef<Record<string, unknown>>({})
   const sourceRef = useRef("https://excalidraw.com")
-  const fingerprintRef = useRef<{ elements: SceneElement[]; appState: SceneAppState; fileIds: string[] } | null>(null)
+  const lastFingerprintRef = useRef<string | null>(null)
+  const lastElementsRef = useRef<readonly SceneElement[] | null>(null)
+  const lastAppStateRef = useRef<SceneAppState | null>(null)
+  const lastFilesRef = useRef<unknown>(null)
   const applyingLoad = useRef(false)
+  const lastFontRef = useRef<number | null>(null)
   const timerRef = useRef<number | null>(null)
   const queueRef = useRef<Inbound[]>([])
   const [theme, setTheme] = useState<"light" | "dark">("light")
+  const [langCode, setLangCode] = useState(() => excalidrawLanguage(navigator.language))
 
   const applyMessage = useCallback((api: any, message: Inbound) => {
     switch (message.type) {
       case "load":
+        if (message.language) setLangCode(excalidrawLanguage(message.language))
         loadScene(api, message)
+        break
+      case "setLanguage":
+        if (message.language) setLangCode(excalidrawLanguage(message.language))
         break
       case "flush":
         if (timerRef.current) {
@@ -84,6 +99,15 @@ function CanvasApp() {
         break
       case "exportRequest":
         void exportScene(api, message)
+        break
+      case "setExtra":
+        if (message.key) {
+          if (message.value == null) delete extrasRef.current[message.key]
+          else extrasRef.current[message.key] = message.value
+          if (message.save === true) {
+            post({ type: "change", sessionId: sessionIdRef.current, epoch: epochRef.current, sceneJson: currentJSON(api) })
+          }
+        }
         break
       default:
         break
@@ -121,17 +145,36 @@ function CanvasApp() {
 
   return (
     <Excalidraw
+      langCode={langCode}
       theme={theme}
       excalidrawAPI={handleAPI}
       onChange={(elements: any, appState: any, files: any) => {
-        if (applyingLoad.current || fingerprintRef.current === null) return
-        const next = {
-          elements: Array.from(elements ?? []) as SceneElement[],
-          appState: watchedState(appState),
-          fileIds: Object.keys(files ?? {}),
+        if (applyingLoad.current || lastFingerprintRef.current === null) return
+        const family = appState?.currentItemFontFamily
+        if (typeof family === "number" && family !== lastFontRef.current) {
+          lastFontRef.current = family
+          post({ type: "fontFamily", family })
         }
-        const changed = isSubstantiveChange(fingerprintRef.current, next)
-        fingerprintRef.current = next
+        const nextAppState = watchedState(appState)
+        if (
+          elements === lastElementsRef.current &&
+          files === lastFilesRef.current &&
+          lastAppStateRef.current !== null &&
+          sameWatchedAppState(lastAppStateRef.current, nextAppState)
+        ) {
+          return
+        }
+        const nextElements = Array.from(elements ?? []) as SceneElement[]
+        const nextFingerprint = sceneFingerprint({
+          elements: nextElements,
+          appState: nextAppState,
+          fileIds: Object.keys(files ?? {}),
+        })
+        const changed = nextFingerprint !== lastFingerprintRef.current
+        lastElementsRef.current = elements ?? null
+        lastFilesRef.current = files ?? null
+        lastAppStateRef.current = nextAppState
+        lastFingerprintRef.current = nextFingerprint
         if (!changed) return
         const sid = sessionIdRef.current
         const ep = epochRef.current
@@ -155,7 +198,22 @@ function CanvasApp() {
         },
         welcomeScreen: false,
       }}
-    />
+    >
+      <MainMenu>
+        <MainMenu.DefaultItems.LoadScene />
+        <MainMenu.DefaultItems.SaveToActiveFile />
+        <MainMenu.DefaultItems.SearchMenu />
+        <MainMenu.DefaultItems.Help />
+        <MainMenu.DefaultItems.ClearCanvas />
+        <MainMenu.Separator />
+        <MainMenu.Group title={excalidrawLinksTitle(langCode)}>
+          <MainMenu.DefaultItems.Socials />
+        </MainMenu.Group>
+        <MainMenu.Separator />
+        <MainMenu.DefaultItems.ToggleTheme />
+        <MainMenu.DefaultItems.ChangeCanvasBackground />
+      </MainMenu>
+    </Excalidraw>
   )
 
   function loadScene(api: any, message: Inbound) {
@@ -172,6 +230,7 @@ function CanvasApp() {
       if (typeof parsed.source === "string") sourceRef.current = parsed.source
       const elements = Array.isArray(parsed.elements) ? (parsed.elements as SceneElement[]) : []
       const appState = (parsed.appState as Record<string, unknown>) ?? {}
+      const preferred = usableFontFamily(message.preferredFontFamily, elements)
       const files = (parsed.files as BinaryFiles) ?? {}
       const fileValues = Object.values(files)
       if (fileValues.length > 0) {
@@ -180,16 +239,28 @@ function CanvasApp() {
       const nextTheme = message.theme ?? "light"
       api.updateScene({
         elements: elements as never,
-        appState: { ...appState, theme: nextTheme } as never,
+        appState: {
+          ...appState,
+          theme: nextTheme,
+          ...(preferred != null ? { currentItemFontFamily: preferred } : {}),
+        } as never,
       })
+      const loadedFont = preferred
+        ?? (typeof appState.currentItemFontFamily === "number" ? appState.currentItemFontFamily : undefined)
+        ?? (typeof api.getAppState?.()?.currentItemFontFamily === "number" ? api.getAppState().currentItemFontFamily : undefined)
+      lastFontRef.current = loadedFont ?? null
       if (elements.length > 0) {
         api.scrollToContent?.(elements, { fitToViewport: false, animate: false })
       }
-      fingerprintRef.current = {
+      const initialAppState = watchedState(appState)
+      lastElementsRef.current = elements
+      lastFilesRef.current = files
+      lastAppStateRef.current = initialAppState
+      lastFingerprintRef.current = sceneFingerprint({
         elements,
-        appState: watchedState(appState),
+        appState: initialAppState,
         fileIds: Object.keys(files),
-      }
+      })
       setTheme(nextTheme)
       const libItems = parseLibrary(message.libraryItems)
       if (libItems.length > 0) {
@@ -201,7 +272,7 @@ function CanvasApp() {
         type: "error",
         sessionId: sessionIdRef.current,
         epoch: epochRef.current,
-        message: error instanceof Error ? error.message : "Failed to load canvas.",
+        message: error instanceof Error ? error.message : "Failed to load Excalidraw file.",
       })
     } finally {
       window.setTimeout(() => {

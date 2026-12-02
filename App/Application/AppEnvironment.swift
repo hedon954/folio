@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import SwiftUI
+import UniformTypeIdentifiers
 
 @MainActor
 final class AppEnvironment: ObservableObject {
@@ -9,6 +10,7 @@ final class AppEnvironment: ObservableObject {
     let library: ExcalidrawLibraryStore
     let thumbnails: ExcalidrawThumbnailer
     let server: LoopbackAssetServer
+    let splitPane = SplitPaneState()
     private let watcher = DirectoryWatcher()
     private let searchEngine: WorkspaceSearchEngine
     private var searchTask: Task<Void, Never>?
@@ -19,12 +21,13 @@ final class AppEnvironment: ObservableObject {
     @Published var searchVisible = false
     @Published var searchQuery = ""
     @Published var searchHits: [SearchHit] = []
-    @Published var sidebarCollapsed = false
-    @Published var listCollapsed = false
     @Published var renaming: URL?
     @Published var renameText = ""
     @Published var exportTarget: FileIdentity?
     @Published var alertMessage: String?
+    @Published private(set) var references = ExcalidrawReferences.Catalog.empty
+    private var referenceTask: Task<Void, Never>?
+    private var restoredMainFile = false
 
     init() {
         let bundle = Bundle.main.url(forResource: "WebBundle", withExtension: nil)
@@ -40,13 +43,23 @@ final class AppEnvironment: ObservableObject {
         documents.onDocumentSaved = { [weak self] url in
             self?.thumbnails.invalidate(url)
             self?.workspace.refresh()
+            self?.scheduleReferenceScan()
+        }
+        documents.onFileMoved = { [weak self] from, to in
+            self?.rewriteReferences(from: from, to: to)
+        }
+        documents.onActiveFileChange = { [weak self] url in
+            self?.workspace.rememberMainFile(url)
+        }
+        workspace.onRefreshed = { [weak self] in
+            self?.restoreMainFileIfNeeded()
+            self?.scheduleReferenceScan()
         }
     }
 
     func start() {
         guard !started else { return }
         started = true
-        NSApp.applicationIconImage = NSImage(named: "AppIcon")
         do {
             try server.start()
         } catch {
@@ -70,11 +83,21 @@ final class AppEnvironment: ObservableObject {
         watcher.start(paths: workspace.rootURLs.map(\.path))
         let queued = pendingOpens
         pendingOpens.removeAll()
+        if !queued.isEmpty {
+            restoredMainFile = true
+        }
         for url in queued {
             openFromFinder(url)
         }
         NotificationCenter.default.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.restartServer() }
+        }
+        NotificationCenter.default.addObserver(
+            forName: NSLocale.currentLocaleDidChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.documents.broadcastLanguage() }
         }
     }
 
@@ -97,12 +120,20 @@ final class AppEnvironment: ObservableObject {
         watcher.start(paths: workspace.rootURLs.map(\.path))
     }
 
+    func setListCollapsed(_ collapsed: Bool) {
+        splitPane.setListCollapsed(collapsed)
+    }
+
+    func toggleListCollapsed() {
+        splitPane.toggleListCollapsed()
+    }
+
     func toggleSearch() {
         if searchVisible {
             clearSearch()
         } else {
             searchVisible = true
-            listCollapsed = false
+            setListCollapsed(false)
         }
     }
 
@@ -110,7 +141,7 @@ final class AppEnvironment: ObservableObject {
         searchQuery = query
         if !query.isEmpty {
             searchVisible = true
-            listCollapsed = false
+            setListCollapsed(false)
         }
         searchTask?.cancel()
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -138,24 +169,37 @@ final class AppEnvironment: ObservableObject {
     func newCanvas() {
         guard let folder = workspace.selectedFolder ?? workspace.rootURLs.first else { return }
         workspace.selectedFolder = folder
-        listCollapsed = false
+        setListCollapsed(false)
         Task { await create(in: folder, canvas: true) }
     }
 
     func newFolder() {
         guard let folder = workspace.selectedFolder ?? workspace.rootURLs.first else { return }
-        workspace.selectedFolder = folder
-        sidebarCollapsed = false
+        newFolder(in: folder)
+    }
+
+    func newFolder(in folder: URL) {
+        splitPane.revealForNewFolder()
         Task { await create(in: folder, canvas: false) }
     }
 
+    func rootForBlankMenu() -> URL? {
+        if let selected = workspace.selectedFolder {
+            let path = selected.standardizedFileURL.path
+            if let root = workspace.rootURLs.first(where: { path == $0.path || path.hasPrefix($0.path + "/") }) {
+                return root
+            }
+        }
+        return workspace.rootURLs.first
+    }
+
     func beginRename(_ url: URL) {
-        renaming = url.standardizedFileURL.resolvingSymlinksInPath()
+        renaming = url.standardizedFileURL
         renameText = url.lastPathComponent
     }
 
     func isRenaming(_ url: URL) -> Bool {
-        renaming?.standardizedFileURL.resolvingSymlinksInPath().path == url.standardizedFileURL.resolvingSymlinksInPath().path
+        renaming?.path == url.standardizedFileURL.path
     }
 
     func cancelRename() {
@@ -188,6 +232,50 @@ final class AppEnvironment: ObservableObject {
         }
     }
 
+    func requestQuit() {
+        Task {
+            let allowed = await documents.flushForQuit()
+            NSApp.reply(toApplicationShouldTerminate: allowed)
+        }
+    }
+
+    func activeSession() -> DocumentSession? {
+        guard let identity = documents.activeMainTab ?? documents.standalone.last else { return nil }
+        return documents.session(identity)
+    }
+
+    private func create(in folder: URL, canvas: Bool) async {
+        do {
+            let url = try await (canvas ? workspace.createCanvas(in: folder) : workspace.createFolder(in: folder))
+            let canonical = url.standardizedFileURL.resolvingSymlinksInPath()
+            if canvas {
+                pendingOpenAfterRename = canonical
+            }
+            beginRename(canonical)
+        } catch {
+            alertMessage = error.localizedDescription
+        }
+    }
+
+    private func restoreMainFileIfNeeded() {
+        guard !restoredMainFile else { return }
+        restoredMainFile = true
+        guard documents.activeMainTab == nil, let url = workspace.restoredMainFile() else { return }
+        workspace.selectedFolder = url.deletingLastPathComponent()
+        _ = documents.open(url: url, placement: .current)
+    }
+
+    private func restartServer() {
+        server.stop()
+        try? server.start()
+        if let base = server.baseURL() {
+            documents.pageBase = base
+            thumbnails.configure(pageBase: base)
+        }
+    }
+}
+
+extension AppEnvironment {
     func confirmTrash(_ url: URL) {
         let alert = NSAlert()
         alert.messageText = String(localized: "Move to Trash?")
@@ -246,38 +334,142 @@ final class AppEnvironment: ObservableObject {
         documents.adopt(session, replacing: previous)
         workspace.refresh()
     }
+}
 
-    func requestQuit() {
-        Task {
-            let allowed = await documents.flushForQuit()
-            NSApp.reply(toApplicationShouldTerminate: allowed)
+extension AppEnvironment {
+    func addReference(from source: URL) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = [.init(filenameExtension: "excalidraw")].compactMap(\.self)
+        if let root = rootForBlankMenu() {
+            panel.directoryURL = root
+        }
+        guard panel.runModal() == .OK, let target = panel.url else { return }
+        guard target.pathExtension.lowercased() == "excalidraw", isInsideWorkspace(target) else {
+            alertMessage = String(localized: "Choose an Excalidraw file in the workspace.")
+            return
+        }
+        mutateReference(in: source) { document in
+            ExcalidrawReferences.add(target: target, source: source, to: &document)
         }
     }
 
-    func activeSession() -> DocumentSession? {
-        guard let identity = documents.activeMainTab ?? documents.standalone.last else { return nil }
-        return documents.session(identity)
+    func removeReference(owner: URL, target: URL) {
+        mutateReference(in: owner) { document in
+            ExcalidrawReferences.remove(target: target, source: owner, from: &document)
+            return .added
+        }
     }
 
-    private func create(in folder: URL, canvas: Bool) async {
-        do {
-            let url = try await (canvas ? workspace.createCanvas(in: folder) : workspace.createFolder(in: folder))
-            let canonical = url.standardizedFileURL.resolvingSymlinksInPath()
-            if canvas {
-                pendingOpenAfterRename = canonical
+    func retargetReference(owner: URL, target: URL) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = [.init(filenameExtension: "excalidraw")].compactMap(\.self)
+        if let root = rootForBlankMenu() {
+            panel.directoryURL = root
+        }
+        guard panel.runModal() == .OK, let replacement = panel.url else { return }
+        guard replacement.pathExtension.lowercased() == "excalidraw", isInsideWorkspace(replacement) else {
+            alertMessage = String(localized: "Choose an Excalidraw file in the workspace.")
+            return
+        }
+        mutateReference(in: owner) { document in
+            ExcalidrawReferences.replace(target: target, with: replacement, source: owner, in: &document)
+        }
+    }
+
+    private func isInsideWorkspace(_ url: URL) -> Bool {
+        let path = url.standardizedFileURL.path
+        return workspace.rootURLs.contains { path == $0.path || path.hasPrefix($0.path + "/") }
+    }
+
+    private func mutateReference(in source: URL, change: @escaping (inout ExcalidrawDocument) -> ExcalidrawReferences.Mutation) {
+        let url = source.standardizedFileURL
+        Task { await self.applyReferenceChange(at: url, change: change) }
+    }
+
+    private func applyReferenceChange(at url: URL, change: (inout ExcalidrawDocument) -> ExcalidrawReferences.Mutation) async {
+        if let session = documents.session(at: url) {
+            guard await session.flushForClose() else {
+                alertMessage = String(localized: "Resolve the file conflict before changing references.")
+                return
             }
-            beginRename(canonical)
-        } catch {
-            alertMessage = error.localizedDescription
+        }
+        guard let data = try? Data(contentsOf: url), var document = try? ExcalidrawDocumentCodec.parse(data) else {
+            alertMessage = FolioError.invalidDocument.localizedDescription
+            return
+        }
+        switch change(&document) {
+        case .refersToSelf:
+            alertMessage = String(localized: "An Excalidraw file cannot reference itself.")
+        case .duplicate:
+            break
+        case .added:
+            if let session = documents.session(at: url) {
+                session.saveReferenceEdit(document)
+            } else {
+                do {
+                    try AtomicFileWriter.write(document.data(), to: url)
+                } catch {
+                    alertMessage = error.localizedDescription
+                    return
+                }
+            }
+            scheduleReferenceScan()
         }
     }
 
-    private func restartServer() {
-        server.stop()
-        try? server.start()
-        if let base = server.baseURL() {
-            documents.pageBase = base
-            thumbnails.configure(pageBase: base)
+    func scheduleReferenceScan() {
+        referenceTask?.cancel()
+        let roots = workspace.rootURLs
+        referenceTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 200_000_000)
+            guard !Task.isCancelled else { return }
+            let catalog = await Task.detached(priority: .utility) {
+                ExcalidrawReferences.catalog(roots: roots)
+            }.value
+            guard !Task.isCancelled, let self else { return }
+            references = catalog
+        }
+    }
+
+    func rewriteReferences(from oldURL: URL, to newURL: URL) {
+        let roots = workspace.rootURLs
+        let blocked = Set(documents.sessions.values.filter { $0.sync.phase != .clean }.map(\.url.standardizedFileURL.path))
+        Task { [weak self] in
+            let files = WorkspaceScanner.canvasFiles(under: roots)
+            let updates: [(URL, Data)] = files.compactMap { file in
+                let current = file.standardizedFileURL
+                if blocked.contains(current.path) {
+                    return nil
+                }
+                let previous = ExcalidrawReferences.previousLocation(of: current, movedFrom: oldURL, movedTo: newURL)
+                guard let data = try? Data(contentsOf: current),
+                      let rewritten = try? ExcalidrawReferences.rewrite(
+                          data: data,
+                          previousSource: previous,
+                          currentSource: current,
+                          movedFrom: oldURL,
+                          movedTo: newURL
+                      )
+                else { return nil }
+                return (current, rewritten)
+            }
+            await MainActor.run {
+                guard let self else { return }
+                for (url, data) in updates {
+                    let outcome = CoordinatedSave.write(data, to: url, expectedHash: nil, force: true)
+                    guard case let .saved(hash) = outcome,
+                          let document = try? ExcalidrawDocumentCodec.parse(data)
+                    else { continue }
+                    self.documents.session(at: url)?.adoptReferenceFile(hash: hash, edges: ExcalidrawReferences.edges(in: document))
+                }
+                self.scheduleReferenceScan()
+            }
         }
     }
 }

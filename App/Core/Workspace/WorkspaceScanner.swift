@@ -24,6 +24,17 @@ struct CanvasFile: Identifiable, Hashable, Sendable {
 }
 
 enum WorkspaceScanner {
+    struct Snapshot: Sendable {
+        let trees: [FolderNode]
+        let canvasesByFolder: [String: [CanvasFile]]
+    }
+
+    static func snapshot(roots: [URL]) -> Snapshot {
+        var canvasesByFolder: [String: [CanvasFile]] = [:]
+        let trees = roots.map { scanTree(in: $0, canvasesByFolder: &canvasesByFolder) }
+        return Snapshot(trees: trees, canvasesByFolder: canvasesByFolder)
+    }
+
     static func folderTree(root: URL) -> FolderNode {
         FolderNode(url: root, name: root.lastPathComponent, children: childFolders(in: root))
     }
@@ -45,6 +56,29 @@ enum WorkspaceScanner {
             }
         }
         return files
+    }
+
+    private static func scanTree(in directory: URL, canvasesByFolder: inout [String: [CanvasFile]]) -> FolderNode {
+        let items = entries(in: directory)
+        var folders: [FolderNode] = []
+        var canvases: [CanvasFile] = []
+        for (url, values) in items {
+            if values.isDirectory == true, include(url, values: values) {
+                folders.append(scanTree(in: url, canvasesByFolder: &canvasesByFolder))
+            } else if isCanvas(url, values: values) {
+                canvases.append(
+                    CanvasFile(
+                        url: url,
+                        name: url.deletingPathExtension().lastPathComponent,
+                        modified: values.contentModificationDate
+                    )
+                )
+            }
+        }
+        folders.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        canvases.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        canvasesByFolder[directory.standardizedFileURL.path] = canvases
+        return FolderNode(url: directory, name: directory.lastPathComponent, children: folders)
     }
 
     private static func childFolders(in directory: URL) -> [FolderNode] {
