@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [0.0.3] - 2026-12-03
+
+- Open a drawing immediately. The canvas no longer stays on “Loading drawing…” after the file has loaded.
+- Edit drawings created by Folio or by other Excalidraw tools. Selecting, drawing, and keyboard shortcuts no longer turn the canvas into a blank screen.
+- When the drawing engine fails, Folio shows the error and a Reload button instead of a silent white canvas.
+- Saving a drawing keeps the same open canvas, and quitting still reopens the last file next time.
+- Compatibility and distribution: requires macOS 14.0 or later (Universal binary for Apple Silicon and Intel), remains fully offline for drawing, fonts, export, and thumbnails, and is ad hoc signed (not notarized).
+- Migration: existing `.excalidraw` files open unchanged. The next real edit writes a normalized scene. Zooming and selecting still do not save the file.
+- Privacy: Folio still does not use the network for drawing. Offline blocking rules now install, so the canvas continues to load only from the local app bundle.
+- Known limitations: Gatekeeper warns because the build is not notarized. A canvas that fails to render is recovered with Reload; unsaved edits in that failed view are not kept.
+
 ## [0.0.2] - 2026-12-03
 
 - Fill the rounded app icon tile cleanly in Finder, the Dock, and app windows with no border gap.

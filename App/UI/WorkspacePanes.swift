@@ -65,7 +65,12 @@ struct SidebarPane: View {
     private var folderSelection: Binding<URL?> {
         Binding(
             get: { workspace.selectedFolder },
-            set: { workspace.selectedFolder = $0 }
+            set: { next in
+                guard workspace.selectedFolder != next else { return }
+                DispatchQueue.main.async {
+                    workspace.selectedFolder = next
+                }
+            }
         )
     }
 }

@@ -11,6 +11,7 @@ final class DocumentSession: ObservableObject {
     @Published var loadError: String?
     let runtime = ExcalidrawRuntime()
     var onSaved: ((URL) -> Void)?
+    private var pageBase: URL?
     private var epoch: Int64 = 0
     private var pendingJSON: String?
     private var flushWaiters: [String: CheckedContinuation<String?, Never>] = [:]
@@ -27,11 +28,18 @@ final class DocumentSession: ObservableObject {
     }
 
     func open(pageBase: URL) {
+        self.pageBase = pageBase
+        runtime.load(page: pageBase.appendingPathComponent("index.html"))
+    }
+
+    func reload() {
+        guard let pageBase else { return }
+        loadError = nil
         runtime.load(page: pageBase.appendingPathComponent("index.html"))
     }
 
     func relocate(to newURL: URL) {
-        guard let identity = try? FileIdentity.resolve(url: newURL), identity == self.identity else { return }
+        guard PathStatus.occupied(newURL) else { return }
         url = newURL
     }
 

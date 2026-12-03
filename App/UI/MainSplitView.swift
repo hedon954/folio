@@ -129,7 +129,7 @@ struct MainSplitView: View {
             )
             if let identity = documents.activeMainTab, let session = documents.session(identity) {
                 CanvasDetailPane(session: session, onSaveAs: { saveAs(session) })
-                    .id(identity)
+                    .id(session.sessionID)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -364,6 +364,8 @@ struct CanvasDetailPane: View {
                             .foregroundStyle(.red)
                         Text(error)
                             .font(.callout)
+                        Button("Reload") { session.reload() }
+                            .controlSize(.small)
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)

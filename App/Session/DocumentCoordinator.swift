@@ -26,7 +26,7 @@ final class DocumentCoordinator: ObservableObject, WorkspaceFileGuard {
 
     func open(url: URL, placement: OpenPlacement) -> DocumentSession? {
         guard let identity = try? FileIdentity.resolve(url: url), let hash = try? ContentHash.file(url) else { return nil }
-        if let existing = sessions[identity] {
+        if let existing = sessions[identity] ?? session(at: url) {
             focus(existing.identity)
             return existing
         }
@@ -77,8 +77,18 @@ final class DocumentCoordinator: ObservableObject, WorkspaceFileGuard {
             return false
         }
         for identity in Array(sessions.keys) {
-            let closed = await close(identity: identity)
-            guard closed else { return false }
+            guard let session = sessions[identity] else { continue }
+            guard await session.flushForClose() else {
+                focus(identity)
+                return false
+            }
+            session.stop()
+            sessions[identity] = nil
+            mainTabs.removeAll { $0 == identity }
+            standalone.removeAll { $0 == identity }
+            if activeMainTab == identity {
+                activeMainTab = mainTabs.last
+            }
         }
         return true
     }
@@ -213,9 +223,12 @@ final class DocumentCoordinator: ObservableObject, WorkspaceFileGuard {
     }
 
     private func retire(_ identity: FileIdentity) {
+        guard let session = sessions[identity] else { return }
         Task {
-            guard let session = sessions[identity] else { return }
             _ = await session.flushForClose()
+            guard sessions[identity] === session,
+                  !mainTabs.contains(identity),
+                  !standalone.contains(identity) else { return }
             session.stop()
             sessions[identity] = nil
         }

@@ -88,31 +88,26 @@ struct SplitViewControllerBridge: NSViewRepresentable {
 
     func updateNSView(_ nsView: NSView, context: Context) {
         let coordinator = context.coordinator
-        if coordinator.isAttached {
+        let sidebarWidth = idealSidebarWidth
+        let listWidth = idealListWidth
+        let hasContent = hasWorkspaceContent
+        let sidebar = sidebarCollapsed
+        let list = listCollapsed
+        DispatchQueue.main.async {
+            let wasAttached = coordinator.isAttached
+            if !wasAttached {
+                coordinator.attach(to: nsView.window)
+            }
             coordinator.applyInitialWidthsIfNeeded(
-                sidebarWidth: idealSidebarWidth,
-                listWidth: idealListWidth,
-                hasWorkspaceContent: hasWorkspaceContent
+                sidebarWidth: sidebarWidth,
+                listWidth: listWidth,
+                hasWorkspaceContent: hasContent
             )
             coordinator.apply(
-                sidebarCollapsed: sidebarCollapsed,
-                listCollapsed: listCollapsed,
-                animated: true
+                sidebarCollapsed: sidebar,
+                listCollapsed: list,
+                animated: wasAttached
             )
-        } else {
-            DispatchQueue.main.async {
-                coordinator.attach(to: nsView.window)
-                coordinator.applyInitialWidthsIfNeeded(
-                    sidebarWidth: idealSidebarWidth,
-                    listWidth: idealListWidth,
-                    hasWorkspaceContent: hasWorkspaceContent
-                )
-                coordinator.apply(
-                    sidebarCollapsed: sidebarCollapsed,
-                    listCollapsed: listCollapsed,
-                    animated: false
-                )
-            }
         }
     }
 
