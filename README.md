@@ -8,12 +8,12 @@ Folio runs on macOS 15 or later. Drawing, fonts, export, and thumbnails do not u
 
 ## What you can do
 
-- Browse folders in a three-column window, search file names and canvas text, and open a drawing in the current view, a new tab, or a separate window.
-- Create, rename, move, and trash canvases and folders. Folio refuses to overwrite an existing path.
-- Edit with the bundled Excalidraw editor. Real edits save automatically. Zooming and selecting do not write the file. Closing or quitting waits until the save finishes.
+- Browse folders in a native three-column Liquid Glass window (with system material fallback on macOS 15), search file names and canvas text, switch or manage workspace folders from the sidebar context menu, and open a drawing in the current view, a new tab, or a separate window.
+- Create, rename, move, and trash canvases and folders, or link related `.excalidraw` files with bidirectional references. Folio refuses to overwrite an existing path.
+- Edit on a full-height edge-to-edge canvas with a native top toolbar drawing dock (`1`–`9`, `0`, `Q` shortcuts), synchronized macOS appearance and accent color, floating Library inspector, and automatic saving. Zooming and selecting do not write the file. Closing or quitting waits until the save finishes.
 - If a drawing changes outside Folio while it has unsaved edits, Folio asks whether to save a copy, load the disk version, or keep the canvas.
 - Export the selection or the whole canvas as SVG or PNG, copy either to the clipboard, and optionally embed the scene.
-- Check for updates from **Settings** or **Check for Updates…**. Updates install a verified Universal 2 disk image from GitHub Releases.
+- Check for updates from **Settings** or **Check for Updates…**. Updates render formatted Markdown release notes and install a verified Universal 2 disk image from GitHub Releases.
 
 Collaboration, cloud accounts, and other drawing formats are not included. Release builds are ad hoc signed and not notarized.
 

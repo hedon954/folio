@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Version: 0.0.4
-- Requirements: [Folio v0.0.1](../prd/v0.0.1-2026-12-01.md)
+- Requirements: [Product requirements baseline (through 0.0.1)](../prd/baseline.md)
 - Revises: none
 - Based on: [在 macOS 15 上用 Textual 渲染更新说明](../adr/0001-macos-15-textual-release-notes.md)
 
