@@ -9,12 +9,12 @@
   },
   "dependencies": {
     "@excalidraw/excalidraw": "0.18.1",
-    "react": "19.1.1",
-    "react-dom": "19.1.1"
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
   },
   "devDependencies": {
-    "@types/react": "19.1.12",
-    "@types/react-dom": "19.1.9",
+    "@types/react": "18.3.32",
+    "@types/react-dom": "18.3.7",
     "@vitejs/plugin-react": "5.1.1",
     "typescript": "5.9.3",
     "vite": "7.2.4",

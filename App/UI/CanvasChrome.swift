@@ -53,13 +53,8 @@ struct WindowIdentifying: NSViewRepresentable {
 }
 
 extension View {
-    @ViewBuilder
     func hideWindowToolbarBackground() -> some View {
-        if #available(macOS 15.0, *) {
-            toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
-        } else {
-            toolbarBackground(.hidden, for: .windowToolbar)
-        }
+        toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
     }
 }
 

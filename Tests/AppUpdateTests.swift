@@ -74,4 +74,41 @@ final class AppUpdateTests: XCTestCase {
         await retry.checkManually()
         XCTAssertEqual(retry.status, .upToDate)
     }
+
+    func testDownloadRoutesTryHTTPProxyBeforeSOCKSAndDirect() {
+        let proxies: [[String: Any]] = [
+            [
+                kCFProxyTypeKey as String: kCFProxyTypeHTTPS as String,
+                kCFProxyHostNameKey as String: "127.0.0.1",
+                kCFProxyPortNumberKey as String: 7890
+            ],
+            [
+                kCFProxyTypeKey as String: kCFProxyTypeSOCKS as String,
+                kCFProxyHostNameKey as String: "127.0.0.1",
+                kCFProxyPortNumberKey as String: NSNumber(value: 7890)
+            ],
+            [
+                kCFProxyTypeKey as String: kCFProxyTypeHTTPS as String,
+                kCFProxyHostNameKey as String: "127.0.0.1",
+                kCFProxyPortNumberKey as String: 7890
+            ]
+        ]
+        XCTAssertEqual(
+            UpdateDownloadPlan.routes(from: proxies),
+            [
+                .httpProxy(host: "127.0.0.1", port: 7890),
+                .socksProxy(host: "127.0.0.1", port: 7890),
+                .direct
+            ]
+        )
+        XCTAssertEqual(
+            UpdateDownloadPlan.routes(from: [[kCFProxyTypeKey as String: kCFProxyTypeNone as String]]),
+            [.direct]
+        )
+        XCTAssertEqual(UpdateDownloadPlan.routes(from: []), [.direct])
+        XCTAssertFalse(UpdateDownloadPlan.acceptsReleaseURL(URL(string: "http://github.com/a")))
+        XCTAssertFalse(UpdateDownloadPlan.acceptsReleaseURL(URL(string: "https://example.com/a")))
+        XCTAssertTrue(UpdateDownloadPlan.acceptsReleaseURL(URL(string: "https://release-assets.githubusercontent.com/a")))
+        XCTAssertTrue(UpdateDownloadPlan.acceptsReleaseURL(URL(string: "https://github.com/hedon954/folio/releases/download/v1/App.dmg")))
+    }
 }

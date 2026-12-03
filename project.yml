@@ -2,7 +2,11 @@ name: Folio
 options:
   developmentLanguage: en
   deploymentTarget:
-    macOS: "14.0"
+    macOS: "15.0"
+packages:
+  Textual:
+    url: https://github.com/gonzalezreal/textual
+    exactVersion: 0.5.0
 configFiles:
   Debug: Config/App.xcconfig
   Release: Config/App.xcconfig
@@ -12,7 +16,7 @@ settings:
     SWIFT_STRICT_CONCURRENCY: complete
     GENERATE_INFOPLIST_FILE: YES
     CODE_SIGN_IDENTITY: "-"
-    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    MACOSX_DEPLOYMENT_TARGET: "15.0"
 targets:
   Folio:
     type: application
@@ -25,6 +29,8 @@ targets:
         type: folder
         buildPhase: resources
         optional: true
+    dependencies:
+      - package: Textual
     settings:
       base:
         PRODUCT_NAME: "$(APP_NAME)"

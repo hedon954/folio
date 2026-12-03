@@ -4,7 +4,7 @@ English · [Simplified Chinese](README.zh-CN.md)
 
 Folio is a native macOS app for browsing and editing local [Excalidraw](https://excalidraw.com) files offline. Add one or more folders, then open, search, and organize the `.excalidraw` files inside them. The file on disk is the only copy of the drawing.
 
-Folio runs on macOS 14 or later. Drawing, fonts, export, and thumbnails do not use the network.
+Folio runs on macOS 15 or later. Drawing, fonts, export, and thumbnails do not use the network.
 
 ## What you can do
 

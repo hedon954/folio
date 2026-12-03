@@ -4,6 +4,7 @@ Track implementation boundaries, states, failure paths, regression tests, and ru
 
 | Version | TDD | Scope |
 | --- | --- | --- |
+| unreleased | [update-delivery.md](update-delivery.md) | Markdown release notes and proxy-then-direct update downloads for [the v0.0.1 PRD](../prd/v0.0.1-2026-12-01.md). |
 | 0.0.3 | [v0.0.3-2026-12-03.md](v0.0.3-2026-12-03.md) | Canvas scene restore, load-failure recovery, and one session per saved file for [the v0.0.1 PRD](../prd/v0.0.1-2026-12-01.md). |
 | 0.0.2 | [v0.0.2-2026-12-02.md](v0.0.2-2026-12-02.md) | Workspace shell, remembered font, and file references for [the v0.0.2 PRD](../prd/v0.0.2-2026-12-02.md). |
 | 0.0.1 | [v0.0.1-2026-12-01.md](v0.0.1-2026-12-01.md) | Native shell, loopback canvas, file-truth sync, and blog export for [the v0.0.1 PRD](../prd/v0.0.1-2026-12-01.md). |

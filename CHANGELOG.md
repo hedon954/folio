@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Require macOS 15.0 or later, matching the macOS app template. Update release notes render with Textual, including headings, lists, quotes, links, and code.
+- Download an update through the configured HTTP or SOCKS proxy, then try a direct connection if that download fails. A machine without a proxy still downloads directly.
+
 ## [0.0.3] - 2026-12-03
 
 - Open a drawing immediately. The canvas no longer stays on “Loading drawing…” after the file has loaded.

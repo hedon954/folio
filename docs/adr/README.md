@@ -4,3 +4,4 @@ Read the baseline first, then look up applicable accepted constraints by decisio
 
 | Version | ADR | Status and scope |
 | --- | --- | --- |
+| unreleased | [0001](0001-macos-15-textual-release-notes.md) | Accepted. Folio matches the macOS template: macOS 15 and Textual release notes. |

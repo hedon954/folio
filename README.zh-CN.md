@@ -4,7 +4,7 @@
 
 Folio 是一个完全离线的 macOS 应用，用来浏览和编辑本机的 [Excalidraw](https://excalidraw.com) 文件。把一个或多个文件夹加入工作区后，即可打开、搜索和整理其中的 `.excalidraw`。磁盘上的文件是这张画的唯一副本。
 
-Folio 支持 macOS 14 及以上。绘图、字体、导出和缩略图都不访问网络。
+Folio 支持 macOS 15 及以上。绘图、字体、导出和缩略图都不访问网络。
 
 ## 能做什么
 

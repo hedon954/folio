@@ -26,10 +26,8 @@ enum AppUpdateInstaller {
               try target.resourceValues(forKeys: [.volumeIsReadOnlyKey]).volumeIsReadOnly != true
         else { throw InstallFailure.location }
 
-        let delegate = DownloadProgress(report: progress)
-        let (image, response) = try await URLSession.shared.download(from: asset.url, delegate: delegate)
+        let image = try await UpdateDownloader.fetch(asset.url, progress: progress)
         defer { try? manager.removeItem(at: image) }
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw InstallFailure.download }
         try verifyDigest(at: image, expected: asset.sha256)
         let stage = parent.appending(component: ".app-update-" + UUID().uuidString)
         try manager.createDirectory(at: stage, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
@@ -117,30 +115,5 @@ enum AppUpdateInstaller {
         try process.run()
         process.waitUntilExit()
         guard process.terminationStatus == 0 else { throw InstallFailure.package }
-    }
-}
-
-private final class DownloadProgress: NSObject, URLSessionDownloadDelegate {
-    let report: @Sendable (Double) -> Void
-    init(report: @escaping @Sendable (Double) -> Void) {
-        self.report = report
-    }
-
-    func urlSession(_: URLSession, task _: URLSessionTask, willPerformHTTPRedirection _: HTTPURLResponse,
-                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void)
-    {
-        let host = request.url?.host?.lowercased() ?? ""
-        let trusted = request.url?.scheme == "https" && (host == "github.com" || host.hasSuffix(".githubusercontent.com"))
-        completionHandler(trusted ? request : nil)
-    }
-
-    func urlSession(_: URLSession, downloadTask _: URLSessionDownloadTask, didFinishDownloadingTo _: URL) {}
-
-    func urlSession(_: URLSession, downloadTask _: URLSessionDownloadTask, didWriteData _: Int64,
-                    totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64)
-    {
-        if totalBytesExpectedToWrite > 0 {
-            report(min(1, Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)))
-        }
     }
 }
