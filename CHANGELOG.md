@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Reopening Folio shows the last folder in its place in the sidebar. A folder inside another folder is expanded and scrolled into view, along with the last open drawing.
+- The main window keeps the system Liquid Glass toolbar and sidebar. Search, New, Export, and More sit together at the trailing edge. The open file is marked with a light accent wash so its thumbnail and title stay readable. Update, conflict, and load-error notices still use glass over the drawing. Reduce Transparency replaces that glass with an opaque surface.
 - Require macOS 15.0 or later, matching the macOS app template. Update release notes render with Textual, including headings, lists, quotes, links, and code.
 - Download an update through the configured HTTP or SOCKS proxy, then try a direct connection if that download fails. A machine without a proxy still downloads directly.
 

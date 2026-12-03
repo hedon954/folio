@@ -1,139 +1,6 @@
 import AppKit
 import SwiftUI
 
-struct SidebarPane: View {
-    @ObservedObject var environment: AppEnvironment
-    @ObservedObject var workspace: WorkspaceStore
-    let onOpenSettings: () -> Void
-
-    init(environment: AppEnvironment, onOpenSettings: @escaping () -> Void = {}) {
-        self.environment = environment
-        workspace = environment.workspace
-        self.onOpenSettings = onOpenSettings
-    }
-
-    var body: some View {
-        List(selection: folderSelection) {
-            ForEach(workspace.roots) { root in
-                if workspace.roots.count > 1 {
-                    Section(root.name) {
-                        folderTree(root.children)
-                    }
-                } else {
-                    folderTree(root.children)
-                }
-            }
-        }
-        .listStyle(.sidebar)
-        .contextMenu {
-            if let root = environment.rootForBlankMenu() {
-                Button("New Folder") { environment.newFolder(in: root) }
-            }
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            HStack(spacing: 6) {
-                if workspace.scanning {
-                    ProgressView()
-                        .controlSize(.mini)
-                    Text("Scanning…")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 0)
-                Button(action: onOpenSettings) {
-                    Image(systemName: "gearshape")
-                        .imageScale(.medium)
-                        .foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
-                .help("Settings…")
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-        }
-        .toolbar {
-            SidebarAddFolderToolbar(splitPane: environment.splitPane, action: environment.addFolder)
-        }
-    }
-
-    private func folderTree(_ nodes: [FolderNode]) -> some View {
-        OutlineGroup(nodes, children: \.outlineChildren) { node in
-            FolderRow(node: node, environment: environment, workspace: workspace)
-        }
-    }
-
-    private var folderSelection: Binding<URL?> {
-        Binding(
-            get: { workspace.selectedFolder },
-            set: { next in
-                guard workspace.selectedFolder != next else { return }
-                DispatchQueue.main.async {
-                    workspace.selectedFolder = next
-                }
-            }
-        )
-    }
-}
-
-struct FolderRow: View {
-    let node: FolderNode
-    @ObservedObject var environment: AppEnvironment
-    @ObservedObject var workspace: WorkspaceStore
-
-    var body: some View {
-        HStack(spacing: 7) {
-            Image(systemName: "folder")
-                .foregroundStyle(.secondary)
-            if environment.isRenaming(node.url) {
-                StemField(
-                    text: $environment.renameText,
-                    stemLength: node.name.count,
-                    onCommit: { environment.commitRename() },
-                    onCancel: { environment.cancelRename() }
-                )
-            } else {
-                Text(node.name)
-                    .lineLimit(1)
-                    .help(node.name)
-            }
-            Spacer(minLength: 8)
-            Text("\(workspace.canvases(in: node.url).count)")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
-        }
-        .tag(node.url)
-        .contextMenu { folderMenu(node.url) }
-        .dropDestination(for: URL.self) { urls, _ in
-            for url in urls {
-                Task { try? await workspace.move(url, into: node.url) }
-            }
-            return true
-        }
-    }
-
-    @ViewBuilder
-    private func folderMenu(_ url: URL) -> some View {
-        Button("New Excalidraw") { make(in: url, canvas: true) }
-        Button("New Folder") { make(in: url, canvas: false) }
-        Divider()
-        if !workspace.isRoot(url) {
-            Button("Rename") { environment.beginRename(url) }
-            Button("Move to Trash") { environment.confirmTrash(url) }
-        }
-        Button("Show in Finder") { workspace.reveal(url) }
-    }
-
-    private func make(in folder: URL, canvas: Bool) {
-        workspace.selectedFolder = folder
-        if canvas {
-            environment.newCanvas()
-        } else {
-            environment.newFolder()
-        }
-    }
-}
-
 struct CanvasBrowser: View {
     @State private var expandedReferences: Set<String> = []
     @Environment(\.colorScheme) private var colorScheme
@@ -161,17 +28,11 @@ struct CanvasBrowser: View {
                 ScrollView {
                     notes
                 }
+                .softScrollEdges()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(FolioPalette.pageSurface(colorScheme).ignoresSafeArea(edges: .top))
-        .overlay(alignment: .trailing) {
-            Rectangle()
-                .fill(Color(nsColor: .separatorColor))
-                .frame(width: 1)
-                .ignoresSafeArea(edges: .top)
-        }
-        .hideWindowToolbarBackground()
+        .background(Color(nsColor: .windowBackgroundColor))
         .safeAreaInset(edge: .bottom, spacing: 0) {
             HStack {
                 Spacer(minLength: 0)
@@ -264,9 +125,10 @@ struct CanvasBrowser: View {
                         }
                     } label: {
                         Image(systemName: expanded ? "chevron.down" : "chevron.right")
-                            .font(.caption2.weight(.semibold))
+                            .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
-                            .frame(width: 14, height: 14)
+                            .frame(width: 20, height: 20)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .help(LocalizedStringKey(expanded ? "Hide References" : "Show References"))
@@ -352,8 +214,8 @@ struct CanvasBrowser: View {
             thumbnail(file)
             VStack(alignment: .leading, spacing: 3) {
                 name(file)
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(selected ? Color.accentColor : Color.primary)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
                 Text(cardSubtitle(for: file))
                     .font(.caption)
@@ -366,15 +228,14 @@ struct CanvasBrowser: View {
         .padding(.trailing, 10)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            selected ? FolioPalette.selectionFill(colorScheme) : Color.clear,
-            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(selected ? FolioPalette.selectionStroke(colorScheme) : Color.clear)
-        )
-        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background {
+            if selected {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(FolioChrome.openWash(colorScheme))
+            }
+        }
+        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func cardSubtitle(for file: CanvasFile) -> String {
@@ -406,7 +267,7 @@ struct CanvasBrowser: View {
     private func thumbnail(_ file: CanvasFile) -> some View {
         ZStack {
             RoundedRectangle(cornerRadius: 5, style: .continuous)
-                .fill(FolioPalette.chromePillSurface(colorScheme))
+                .fill(Color(nsColor: .controlBackgroundColor))
             if let image = thumbnails.image(for: file.url) {
                 Image(nsImage: image)
                     .resizable()
@@ -422,29 +283,9 @@ struct CanvasBrowser: View {
         .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 5, style: .continuous)
-                .strokeBorder(FolioPalette.chromeBorder(colorScheme))
+                .strokeBorder(Color(nsColor: .separatorColor))
         )
         .accessibilityHidden(true)
-    }
-}
-
-private struct SidebarAddFolderToolbar: ToolbarContent {
-    @ObservedObject var splitPane: SplitPaneState
-    let action: () -> Void
-
-    var body: some ToolbarContent {
-        if !splitPane.sidebarCollapsed {
-            if #available(macOS 26.0, *) {
-                ToolbarSpacer(.flexible)
-            }
-            ToolbarItem(placement: .automatic) {
-                Button(action: action) {
-                    Label("Add Folder", systemImage: "folder.badge.plus")
-                        .offset(x: 10)
-                }
-                .help("Add Folder…")
-            }
-        }
     }
 }
 

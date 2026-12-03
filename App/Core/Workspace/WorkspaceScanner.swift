@@ -1,5 +1,52 @@
 import Foundation
 
+enum FolderReveal {
+    static func canonical(_ url: URL) -> URL {
+        url.standardizedFileURL.resolvingSymlinksInPath()
+    }
+
+    /// Folders that must be expanded for `targetPath` to appear in the sidebar.
+    /// The workspace root itself is not a row, so it is never included.
+    static func ancestorPaths(of targetPath: String, in roots: [FolderNode]) -> [String] {
+        var found: [String] = []
+        func walk(_ nodes: [FolderNode], trail: [String]) -> Bool {
+            for node in nodes {
+                if node.url.path == targetPath {
+                    found = trail
+                    return true
+                }
+                if walk(node.children, trail: trail + [node.url.path]) {
+                    return true
+                }
+            }
+            return false
+        }
+        for root in roots where walk(root.children, trail: []) {
+            return found
+        }
+        return []
+    }
+
+    static func ancestorPaths(of target: URL, under rootURLs: [URL]) -> [String] {
+        let targetPath = canonical(target).path
+        let roots = rootURLs.map { canonical($0).path }
+        guard let root = roots.first(where: { targetPath.hasPrefix($0 + "/") }) else {
+            return []
+        }
+        var ancestors: [String] = []
+        var cursor = canonical(target).deletingLastPathComponent()
+        while cursor.path != root, cursor.path.hasPrefix(root + "/") {
+            ancestors.append(cursor.path)
+            let parent = cursor.deletingLastPathComponent()
+            if parent.path == cursor.path {
+                break
+            }
+            cursor = parent
+        }
+        return ancestors.reversed()
+    }
+}
+
 struct FolderNode: Identifiable, Hashable, Sendable {
     var id: String {
         url.path
@@ -8,9 +55,6 @@ struct FolderNode: Identifiable, Hashable, Sendable {
     let url: URL
     let name: String
     let children: [FolderNode]
-    var outlineChildren: [FolderNode]? {
-        children.isEmpty ? nil : children
-    }
 }
 
 struct CanvasFile: Identifiable, Hashable, Sendable {
@@ -59,12 +103,13 @@ enum WorkspaceScanner {
     }
 
     private static func scanTree(in directory: URL, canvasesByFolder: inout [String: [CanvasFile]]) -> FolderNode {
+        let directory = FolderReveal.canonical(directory)
         let items = entries(in: directory)
         var folders: [FolderNode] = []
         var canvases: [CanvasFile] = []
         for (url, values) in items {
             if values.isDirectory == true, include(url, values: values) {
-                folders.append(scanTree(in: url, canvasesByFolder: &canvasesByFolder))
+                folders.append(scanTree(in: FolderReveal.canonical(url), canvasesByFolder: &canvasesByFolder))
             } else if isCanvas(url, values: values) {
                 canvases.append(
                     CanvasFile(

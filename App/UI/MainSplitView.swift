@@ -2,7 +2,6 @@ import AppKit
 import SwiftUI
 
 struct MainSplitView: View {
-    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var environment: AppEnvironment
     @ObservedObject var workspace: WorkspaceStore
     @ObservedObject var documents: DocumentCoordinator
@@ -83,23 +82,10 @@ struct MainSplitView: View {
     private var detail: some View {
         VStack(spacing: 0) {
             if updates.showsBanner, case let .available(offer) = updates.status {
-                HStack(spacing: 12) {
-                    Image(systemName: "arrow.down.circle")
-                    Text("Version \(offer.version) is available")
-                    Spacer()
-                    Button("Later") { updates.showsBanner = false }
-                    Button("View", action: onShowUpdateSettings)
-                        .buttonStyle(.borderedProminent)
-                }
-                .controlSize(.small)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-            }
-            if environment.searchVisible {
-                searchBar
+                updateOffer(offer)
+                    .padding(.horizontal, 12)
+                    .padding(.top, 8)
+                    .padding(.bottom, 4)
             }
             if workspace.rootURLs.isEmpty {
                 welcome
@@ -110,23 +96,42 @@ struct MainSplitView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(FolioPalette.pageSurface(colorScheme).ignoresSafeArea(edges: .top))
-        .hideWindowToolbarBackground()
+        .background(Color(nsColor: .windowBackgroundColor))
         .toolbar {
             detailToolbar
         }
     }
 
+    private func updateOffer(_ offer: AppUpdateOffer) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "arrow.down.circle")
+            Text("Version \(offer.version) is available")
+            Spacer()
+            Button("Later") { updates.showsBanner = false }
+            Button("View", action: onShowUpdateSettings)
+                .buttonStyle(.borderedProminent)
+        }
+        .controlSize(.regular)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .functionalGlass()
+    }
+
     private var canvasColumn: some View {
         VStack(spacing: 0) {
-            ConditionalTabBar(
-                tabs: documents.mainTabs,
-                active: documents.activeMainTab,
-                title: { documents.session($0)?.url.deletingPathExtension().lastPathComponent ?? "" },
-                select: { documents.focus($0) },
-                close: { identity in Task { _ = await documents.close(identity: identity) } },
-                detach: { documents.moveToNewWindow($0) }
-            )
+            if documents.mainTabs.count >= 2 {
+                ConditionalTabBar(
+                    tabs: documents.mainTabs,
+                    active: documents.activeMainTab,
+                    title: { documents.session($0)?.url.deletingPathExtension().lastPathComponent ?? "" },
+                    select: { documents.focus($0) },
+                    close: { identity in Task { _ = await documents.close(identity: identity) } },
+                    detach: { documents.moveToNewWindow($0) }
+                )
+                .padding(.horizontal, 12)
+                .padding(.top, 8)
+                .padding(.bottom, 6)
+            }
             if let identity = documents.activeMainTab, let session = documents.session(identity) {
                 CanvasDetailPane(session: session, onSaveAs: { saveAs(session) })
                     .id(session.sessionID)
@@ -166,22 +171,6 @@ struct MainSplitView: View {
                 .controlSize(.regular)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private var searchBar: some View {
-        HStack(spacing: 8) {
-            WorkspaceSearchField(
-                text: searchText,
-                placeholder: String(localized: "Search Excalidraw files by name or text…"),
-                onCancel: { environment.clearSearch() }
-            )
-            Button("Done", action: environment.clearSearch)
-                .buttonStyle(.plain)
-                .font(.caption.weight(.medium))
-                .foregroundStyle(.secondary)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 6)
     }
 
     private var searchText: Binding<String> {
@@ -228,39 +217,41 @@ struct MainSplitView: View {
 extension MainSplitView {
     @ToolbarContentBuilder
     var detailToolbar: some ToolbarContent {
+        DetailShowListToolbar(splitPane: environment.splitPane)
         if #available(macOS 26.0, *) {
-            DetailShowListToolbar(splitPane: environment.splitPane)
-            ToolbarItem(placement: .primaryAction) {
-                Button(action: environment.newCanvas) {
-                    Label("New Excalidraw", systemImage: "square.and.pencil")
-                }
-                .disabled(workspace.rootURLs.isEmpty)
-                .help("New Excalidraw")
-            }
             ToolbarSpacer(.flexible)
-            ToolbarItemGroup(placement: .primaryAction) {
-                exportButton
-                moreMenu
-            }
-            ToolbarSpacer(.fixed)
-            ToolbarItem(placement: .primaryAction) {
-                searchButton
-            }
-        } else {
-            DetailShowListToolbar(splitPane: environment.splitPane)
-            ToolbarItem(placement: .primaryAction) {
-                Button(action: environment.newCanvas) {
-                    Label("New Excalidraw", systemImage: "square.and.pencil")
-                }
-                .disabled(workspace.rootURLs.isEmpty)
-                .help("New Excalidraw")
-            }
-            ToolbarItemGroup(placement: .primaryAction) {
-                exportButton
-                moreMenu
-                searchButton
-            }
         }
+        ToolbarItemGroup(placement: .primaryAction) {
+            searchControl
+            newCanvasButton
+            exportButton
+            moreMenu
+        }
+    }
+
+    @ViewBuilder
+    private var searchControl: some View {
+        if environment.searchVisible {
+            WorkspaceSearchField(
+                text: searchText,
+                placeholder: String(localized: "Search Excalidraw files by name or text…"),
+                onCancel: { environment.clearSearch() }
+            )
+            .frame(width: 220)
+        } else {
+            Button(action: environment.toggleSearch) {
+                Label("Search", systemImage: "magnifyingglass")
+            }
+            .help("Search Workspace")
+        }
+    }
+
+    private var newCanvasButton: some View {
+        Button(action: environment.newCanvas) {
+            Label("New Excalidraw", systemImage: "square.and.pencil")
+        }
+        .disabled(workspace.rootURLs.isEmpty)
+        .help("New Excalidraw")
     }
 
     private var exportButton: some View {
@@ -306,13 +297,6 @@ extension MainSplitView {
         .menuIndicator(.hidden)
         .help("More Actions")
     }
-
-    private var searchButton: some View {
-        Button(action: environment.toggleSearch) {
-            Label("Search", systemImage: "magnifyingglass")
-        }
-        .help("Search Workspace")
-    }
 }
 
 private struct DetailShowListToolbar: ToolbarContent {
@@ -348,8 +332,19 @@ struct CanvasDetailPane: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ZStack(alignment: .top) {
-                WebViewContainer(webView: session.runtime.view)
+            WebViewContainer(webView: session.runtime.view)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay(alignment: .top) { notices }
+                .paperSheet()
+            fileStatus
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    @ViewBuilder
+    private var notices: some View {
+        if session.sync.phase == .conflict || session.loadError != nil {
+            VStack(spacing: 8) {
                 if session.sync.phase == .conflict {
                     ConflictBanner(
                         onSaveAs: onSaveAs,
@@ -362,38 +357,44 @@ struct CanvasDetailPane: View {
                     HStack(spacing: 8) {
                         Image(systemName: "exclamationmark.circle.fill")
                             .foregroundStyle(.red)
+                            .accessibilityHidden(true)
                         Text(error)
                             .font(.callout)
                         Button("Reload") { session.reload() }
-                            .controlSize(.small)
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
-                    .padding(12)
+                    .functionalGlass()
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            HStack(spacing: 8) {
-                Text(displayPath)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .help(displayPath)
-                Spacer(minLength: 8)
-                Image(systemName: statusSymbol(session))
-                    .font(.caption)
-                    .foregroundStyle(session.sync.phase == .conflict ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
-                Text(session.statusLine)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 18)
+            .padding(12)
+            .groupsFunctionalGlass()
+            .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private var fileStatus: some View {
+        HStack(spacing: 8) {
+            Text(displayPath)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .help(displayPath)
+            Spacer(minLength: 8)
+            Image(systemName: statusSymbol(session))
+                .font(.caption)
+                .foregroundStyle(session.sync.phase == .conflict ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                .accessibilityHidden(true)
+            Text(session.statusLine)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 14)
+        .frame(maxWidth: .infinity)
     }
 
     private var displayPath: String {

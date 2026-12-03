@@ -14,8 +14,22 @@ final class WorkspaceStore: ObservableObject {
     @Published private(set) var rootURLs: [URL] = []
     @Published private(set) var scanning = false
     @Published private var canvasesByFolder: [String: [CanvasFile]] = [:]
+    @Published var expandedFolders: Set<String> = [] {
+        didSet { persistExpandedFolders() }
+    }
+
     @Published var selectedFolder: URL? {
-        didSet { persistSelection() }
+        didSet {
+            if let selectedFolder {
+                let canonical = FolderReveal.canonical(selectedFolder)
+                if canonical.path != selectedFolder.path {
+                    self.selectedFolder = canonical
+                    return
+                }
+                revealFolderAncestors(canonical)
+            }
+            persistSelection()
+        }
     }
 
     weak var fileGuard: WorkspaceFileGuard?
@@ -24,6 +38,7 @@ final class WorkspaceStore: ObservableObject {
     private let defaults: UserDefaults
     private let rootsKey = "workspaceRoots"
     private let folderKey = "selectedFolder"
+    private let expandedFoldersKey = "expandedFolders"
     private let fileKey = "lastMainFile"
     private var suppressSelectionPersist = false
 
@@ -35,11 +50,22 @@ final class WorkspaceStore: ObservableObject {
             .map { URL(fileURLWithPath: $0, isDirectory: true).standardizedFileURL.resolvingSymlinksInPath() }
             .filter { PathStatus.isDirectory($0) }
         suppressSelectionPersist = true
+        let storedExpanded = defaults.stringArray(forKey: expandedFoldersKey) ?? []
+        expandedFolders = Set(
+            storedExpanded
+                .map { FolderReveal.canonical(URL(fileURLWithPath: $0, isDirectory: true)) }
+                .filter { PathStatus.isDirectory($0) && contains($0) }
+                .map(\.path)
+        )
         if let path = defaults.string(forKey: folderKey) {
-            let folder = URL(fileURLWithPath: path, isDirectory: true).standardizedFileURL
+            let folder = FolderReveal.canonical(URL(fileURLWithPath: path, isDirectory: true))
             if PathStatus.isDirectory(folder) {
                 selectedFolder = folder
+                revealFolderAncestors(folder)
             }
+        }
+        if let fileURL = restoredMainFile() {
+            revealFolderAncestors(fileURL.deletingLastPathComponent())
         }
         suppressSelectionPersist = false
         if rootURLs.count != stored.count {
@@ -71,8 +97,6 @@ final class WorkspaceStore: ObservableObject {
         Task.detached { [urls] in
             let snapshot = WorkspaceScanner.snapshot(roots: urls)
             await MainActor.run {
-                self.roots = snapshot.trees
-                self.canvasesByFolder = snapshot.canvasesByFolder
                 if let selected = self.selectedFolder, !self.contains(selected) {
                     self.selectedFolder = nil
                 }
@@ -86,6 +110,13 @@ final class WorkspaceStore: ObservableObject {
                 {
                     self.selectedFolder = child
                 }
+                if let selected = self.selectedFolder {
+                    self.expandedFolders.formUnion(
+                        FolderReveal.ancestorPaths(of: FolderReveal.canonical(selected).path, in: snapshot.trees)
+                    )
+                }
+                self.roots = snapshot.trees
+                self.canvasesByFolder = snapshot.canvasesByFolder
                 self.scanning = false
                 self.onRefreshed()
             }
@@ -215,6 +246,23 @@ final class WorkspaceStore: ObservableObject {
         defaults.set(rootURLs.map(\.path), forKey: rootsKey)
     }
 
+    func setFolderExpanded(_ url: URL, _ isExpanded: Bool) {
+        let path = FolderReveal.canonical(url).path
+        if isExpanded {
+            expandedFolders.insert(path)
+        } else {
+            expandedFolders.remove(path)
+        }
+    }
+
+    private func revealFolderAncestors(_ folder: URL) {
+        let ancestors = FolderReveal.ancestorPaths(of: folder, under: rootURLs)
+        guard !ancestors.isEmpty else { return }
+        let missing = ancestors.filter { !expandedFolders.contains($0) }
+        guard !missing.isEmpty else { return }
+        expandedFolders.formUnion(missing)
+    }
+
     private func persistSelection() {
         guard !suppressSelectionPersist else { return }
         if let selectedFolder {
@@ -222,5 +270,10 @@ final class WorkspaceStore: ObservableObject {
         } else {
             defaults.removeObject(forKey: folderKey)
         }
+    }
+
+    private func persistExpandedFolders() {
+        guard !suppressSelectionPersist else { return }
+        defaults.set(expandedFolders.sorted(), forKey: expandedFoldersKey)
     }
 }

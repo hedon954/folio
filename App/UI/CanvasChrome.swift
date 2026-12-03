@@ -1,29 +1,92 @@
 import AppKit
 import SwiftUI
 
-enum FolioPalette {
-    static func sidebarSurface(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(nsColor: .windowBackgroundColor) : Color(red: 0.975, green: 0.975, blue: 0.98)
+enum FolioChrome {
+    static let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+
+    static func openWash(_ scheme: ColorScheme) -> Color {
+        Color.accentColor.opacity(scheme == .dark ? 0.28 : 0.14)
+    }
+}
+
+extension View {
+    func functionalGlass() -> some View {
+        modifier(FunctionalGlassModifier())
     }
 
-    static func pageSurface(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(nsColor: .textBackgroundColor) : .white
+    func groupsFunctionalGlass() -> some View {
+        modifier(GroupsFunctionalGlass())
     }
 
-    static func chromePillSurface(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(nsColor: .controlBackgroundColor) : .white
+    func softScrollEdges() -> some View {
+        modifier(SoftScrollEdges())
     }
 
-    static func chromeBorder(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color.white.opacity(0.10) : Color.black.opacity(0.08)
+    func paperSheet() -> some View {
+        modifier(PaperSheet())
     }
+}
 
-    static func selectionFill(_ scheme: ColorScheme) -> Color {
-        Color.accentColor.opacity(scheme == .dark ? 0.24 : 0.12)
+private struct FunctionalGlassModifier: ViewModifier {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        let shape = FolioChrome.shape
+        if reduceTransparency {
+            content
+                .background(Color(nsColor: .windowBackgroundColor), in: shape)
+                .overlay {
+                    shape.strokeBorder(
+                        Color(nsColor: .separatorColor),
+                        lineWidth: contrast == .increased ? 2 : 1
+                    )
+                }
+        } else if #available(macOS 26, *) {
+            content.glassEffect(.regular, in: shape)
+        } else {
+            content
+                .background(.regularMaterial, in: shape)
+                .overlay {
+                    shape.strokeBorder(Color(nsColor: .separatorColor).opacity(contrast == .increased ? 1 : 0.65))
+                }
+        }
     }
+}
 
-    static func selectionStroke(_ scheme: ColorScheme) -> Color {
-        Color.accentColor.opacity(scheme == .dark ? 0.36 : 0.22)
+private struct GroupsFunctionalGlass: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 26, *) {
+            GlassEffectContainer(spacing: 12) { content }
+        } else {
+            content
+        }
+    }
+}
+
+private struct PaperSheet: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 26, *) {
+            content
+                .clipShape(ConcentricRectangle())
+                .padding(8)
+        } else {
+            content
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .padding(8)
+        }
+    }
+}
+
+private struct SoftScrollEdges: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 26, *) {
+            content
+                .scrollEdgeEffectStyle(.soft, for: .top)
+                .scrollEdgeEffectStyle(.soft, for: .bottom)
+        } else {
+            content
+        }
     }
 }
 
@@ -46,15 +109,6 @@ struct WindowIdentifying: NSViewRepresentable {
         if window.identifier != identifier {
             window.identifier = identifier
         }
-        if token == "FolioMain", window.titlebarSeparatorStyle != .none {
-            window.titlebarSeparatorStyle = .none
-        }
-    }
-}
-
-extension View {
-    func hideWindowToolbarBackground() -> some View {
-        toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
     }
 }
 
@@ -133,7 +187,6 @@ struct WorkspaceSearchField: NSViewRepresentable {
         field.action = #selector(Coordinator.valueChanged(_:))
         field.sendsWholeSearchString = false
         field.sendsSearchStringImmediately = true
-        field.focusRingType = .none
         DispatchQueue.main.async {
             field.window?.makeFirstResponder(field)
         }
@@ -195,16 +248,10 @@ struct ConflictBanner: View {
             Button("Keep Excalidraw Version", action: onKeepCanvas)
                 .buttonStyle(.borderedProminent)
         }
-        .controlSize(.small)
+        .controlSize(.regular)
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.08))
-        )
-        .shadow(color: .black.opacity(0.08), radius: 8, y: 2)
-        .padding(10)
+        .functionalGlass()
     }
 }
 
@@ -219,18 +266,14 @@ struct ConditionalTabBar: View {
 
     var body: some View {
         if tabs.count >= 2 {
-            VStack(spacing: 0) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 4) {
-                        ForEach(tabs, id: \.self) { tab in
-                            tabButton(tab)
-                        }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 4) {
+                    ForEach(tabs, id: \.self) { tab in
+                        tabButton(tab)
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 5)
                 }
-                .background(FolioPalette.pageSurface(colorScheme))
-                Divider().opacity(0.5)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
             }
         }
     }
@@ -243,32 +286,33 @@ struct ConditionalTabBar: View {
             } label: {
                 Text(title(tab))
                     .font(.subheadline.weight(isActive ? .semibold : .regular))
-                    .foregroundStyle(isActive ? Color.accentColor : Color.primary)
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
                     .help(title(tab))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.borderless)
             Button {
                 close(tab)
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 9, weight: .semibold))
+                    .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.secondary)
-                    .frame(width: 14, height: 14)
+                    .frame(width: 20, height: 20)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Close Tab")
             .help("Close Tab")
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 4)
-        .background(
-            isActive ? FolioPalette.selectionFill(colorScheme) : Color.clear,
-            in: RoundedRectangle(cornerRadius: 7, style: .continuous)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .strokeBorder(isActive ? FolioPalette.selectionStroke(colorScheme) : Color.clear)
-        )
+        .padding(.leading, 10)
+        .padding(.trailing, 4)
+        .padding(.vertical, 2)
+        .background {
+            if isActive {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(FolioChrome.openWash(colorScheme))
+            }
+        }
         .gesture(DragGesture(minimumDistance: 24).onEnded { value in
             if value.translation.height > 36 || abs(value.translation.width) > 80 {
                 detach(tab)

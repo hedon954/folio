@@ -144,11 +144,6 @@ struct SplitViewControllerBridge: NSViewRepresentable {
             let detailItem = split.splitViewItems[2]
 
             configureLayoutOnce(contentItem: contentItem, detailItem: detailItem, window: window)
-            hideMisalignedTitlebarSeparator()
-
-            DispatchQueue.main.async { [weak self] in
-                self?.hideMisalignedTitlebarSeparator()
-            }
 
             sidebarObservation = sidebarItem.observe(\.isCollapsed, options: [.initial, .new]) { [weak self] _, change in
                 guard let collapsed = change.newValue else { return }
@@ -163,7 +158,6 @@ struct SplitViewControllerBridge: NSViewRepresentable {
                         } completionHandler: { [weak self] in
                             Task { @MainActor [weak self] in
                                 self?.isApplying = false
-                                self?.hideMisalignedTitlebarSeparator()
                             }
                         }
                         if splitPane.sidebarCollapsed != false {
@@ -179,7 +173,6 @@ struct SplitViewControllerBridge: NSViewRepresentable {
                     if splitPane.sidebarCollapsed != collapsed {
                         splitPane.sidebarCollapsed = collapsed
                     }
-                    hideMisalignedTitlebarSeparator()
                 }
             }
 
@@ -190,7 +183,6 @@ struct SplitViewControllerBridge: NSViewRepresentable {
                     if splitPane.listCollapsed != collapsed {
                         splitPane.listCollapsed = collapsed
                     }
-                    hideMisalignedTitlebarSeparator()
                 }
             }
         }
@@ -223,7 +215,6 @@ struct SplitViewControllerBridge: NSViewRepresentable {
             let divider1 = divider0 + listWidth
             split.splitView.setPosition(divider0, ofDividerAt: 0)
             split.splitView.setPosition(divider1, ofDividerAt: 1)
-            hideMisalignedTitlebarSeparator()
         }
 
         func apply(sidebarCollapsed: Bool, listCollapsed: Bool, animated: Bool) {
@@ -249,7 +240,6 @@ struct SplitViewControllerBridge: NSViewRepresentable {
                 } completionHandler: { [weak self] in
                     Task { @MainActor [weak self] in
                         self?.isApplying = false
-                        self?.hideMisalignedTitlebarSeparator()
                     }
                 }
             } else {
@@ -260,39 +250,18 @@ struct SplitViewControllerBridge: NSViewRepresentable {
                     contentItem.isCollapsed = listCollapsed
                 }
                 isApplying = false
-                hideMisalignedTitlebarSeparator()
             }
         }
 
         private func configureLayoutOnce(contentItem: NSSplitViewItem, detailItem: NSSplitViewItem, window: NSWindow) {
             contentItem.canCollapse = true
             contentItem.allowsFullHeightLayout = true
-            contentItem.titlebarSeparatorStyle = .none
-            detailItem.allowsFullHeightLayout = true
-            detailItem.titlebarSeparatorStyle = .none
+            contentItem.titlebarSeparatorStyle = .automatic
+            detailItem.allowsFullHeightLayout = false
+            detailItem.titlebarSeparatorStyle = .automatic
             if #available(macOS 26.0, *) {
                 contentItem.automaticallyAdjustsSafeAreaInsets = true
                 detailItem.automaticallyAdjustsSafeAreaInsets = true
-            }
-            if window.titlebarSeparatorStyle != .none {
-                window.titlebarSeparatorStyle = .none
-            }
-        }
-
-        private func hideMisalignedTitlebarSeparator() {
-            guard let themeFrame = window?.contentView?.superview else { return }
-            hideSeparatorToolbarViews(in: themeFrame)
-        }
-
-        private func hideSeparatorToolbarViews(in view: NSView) {
-            if String(describing: type(of: view)) == "NSSeparatorToolbarItemView" {
-                if view.alphaValue != 0 {
-                    view.alphaValue = 0
-                }
-                return
-            }
-            for subview in view.subviews {
-                hideSeparatorToolbarViews(in: subview)
             }
         }
 
