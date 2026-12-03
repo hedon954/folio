@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 - Reopening Folio shows the last folder in its place in the sidebar. A folder inside another folder is expanded and scrolled into view, along with the last open drawing.
-- The main window keeps the system Liquid Glass toolbar and sidebar. Search, New, Export, and More sit together at the trailing edge. The open file is marked with a light accent wash so its thumbnail and title stay readable. Update, conflict, and load-error notices still use glass over the drawing. Reduce Transparency replaces that glass with an opaque surface.
+- Redesign the main and standalone canvas windows for macOS 26 Liquid Glass: the Excalidraw canvas runs edge-to-edge beneath a single unified glass toolbar that integrates the drawing tools, library toggle, compact search button, export, and more actions; Excalidraw's floating panels and bottom controls adopt frosted glass and the macOS system accent color; the file path and live save status float in an adaptive bottom-trailing glass capsule; sidebar folders use native icons and counts, the redundant top-sidebar add-folder button is removed, and the sidebar context menu adds Switch Workspace; file cards, sheets, and context menus adopt Tahoe polish and SF Symbols while honoring Reduce Transparency.
 - Require macOS 15.0 or later, matching the macOS app template. Update release notes render with Textual, including headings, lists, quotes, links, and code.
 - Download an update through the configured HTTP or SOCKS proxy, then try a direct connection if that download fails. A machine without a proxy still downloads directly.
 

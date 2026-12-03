@@ -257,8 +257,8 @@ struct SplitViewControllerBridge: NSViewRepresentable {
             contentItem.canCollapse = true
             contentItem.allowsFullHeightLayout = true
             contentItem.titlebarSeparatorStyle = .automatic
-            detailItem.allowsFullHeightLayout = false
-            detailItem.titlebarSeparatorStyle = .automatic
+            detailItem.allowsFullHeightLayout = true
+            detailItem.titlebarSeparatorStyle = .none
             if #available(macOS 26.0, *) {
                 contentItem.automaticallyAdjustsSafeAreaInsets = true
                 detailItem.automaticallyAdjustsSafeAreaInsets = true

@@ -79,14 +79,26 @@ struct MainSplitView: View {
         .onAppear { environment.start() }
     }
 
+    private var activeMainSession: DocumentSession? {
+        documents.activeMainTab.flatMap { documents.session($0) }
+    }
+
+    private var hasUpdateBanner: Bool {
+        if updates.showsBanner, case .available = updates.status {
+            return true
+        }
+        return false
+    }
+
+    private var hasUpdateAvailable: Bool {
+        if case .available = updates.status {
+            return true
+        }
+        return false
+    }
+
     private var detail: some View {
-        VStack(spacing: 0) {
-            if updates.showsBanner, case let .available(offer) = updates.status {
-                updateOffer(offer)
-                    .padding(.horizontal, 12)
-                    .padding(.top, 8)
-                    .padding(.bottom, 4)
-            }
+        ZStack(alignment: .top) {
             if workspace.rootURLs.isEmpty {
                 welcome
             } else if documents.activeMainTab == nil {
@@ -94,83 +106,113 @@ struct MainSplitView: View {
             } else {
                 canvasColumn
             }
+
+            topFloatingChrome
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(nsColor: .windowBackgroundColor))
         .toolbar {
             detailToolbar
         }
     }
 
+    @ViewBuilder
+    private var topFloatingChrome: some View {
+        let showTabs = documents.mainTabs.count >= 2 && documents.activeMainTab != nil
+        if showTabs || hasUpdateBanner {
+            VStack(spacing: 8) {
+                if updates.showsBanner, case let .available(offer) = updates.status {
+                    updateOffer(offer)
+                }
+                if showTabs {
+                    ConditionalTabBar(
+                        tabs: documents.mainTabs,
+                        active: documents.activeMainTab,
+                        title: { documents.session($0)?.url.deletingPathExtension().lastPathComponent ?? "" },
+                        select: { documents.focus($0) },
+                        close: { identity in Task { _ = await documents.close(identity: identity) } },
+                        detach: { documents.moveToNewWindow($0) }
+                    )
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 6)
+            .groupsFunctionalGlass()
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     private func updateOffer(_ offer: AppUpdateOffer) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: "arrow.down.circle")
+        HStack(spacing: 10) {
+            Image(systemName: "arrow.down.circle.fill")
+                .foregroundStyle(.tint)
+                .accessibilityHidden(true)
             Text("Version \(offer.version) is available")
-            Spacer()
+                .font(.callout.weight(.medium))
+            Spacer(minLength: 12)
             Button("Later") { updates.showsBanner = false }
+                .glassButton()
             Button("View", action: onShowUpdateSettings)
-                .buttonStyle(.borderedProminent)
+                .prominentGlassButton()
         }
         .controlSize(.regular)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
         .functionalGlass()
     }
 
+    @ViewBuilder
     private var canvasColumn: some View {
-        VStack(spacing: 0) {
-            if documents.mainTabs.count >= 2 {
-                ConditionalTabBar(
-                    tabs: documents.mainTabs,
-                    active: documents.activeMainTab,
-                    title: { documents.session($0)?.url.deletingPathExtension().lastPathComponent ?? "" },
-                    select: { documents.focus($0) },
-                    close: { identity in Task { _ = await documents.close(identity: identity) } },
-                    detach: { documents.moveToNewWindow($0) }
-                )
-                .padding(.horizontal, 12)
-                .padding(.top, 8)
-                .padding(.bottom, 6)
-            }
-            if let identity = documents.activeMainTab, let session = documents.session(identity) {
-                CanvasDetailPane(session: session, onSaveAs: { saveAs(session) })
-                    .id(session.sessionID)
-            }
+        if let session = activeMainSession {
+            let extraTopInset: CGFloat = (documents.mainTabs.count >= 2 ? 46 : 0) + (hasUpdateBanner ? 52 : 0)
+            CanvasDetailPane(
+                session: session,
+                extraTopInset: extraTopInset,
+                onSaveAs: { saveAs(session) }
+            )
+            .id(session.sessionID)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var welcome: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 14) {
             Image(systemName: "square.and.pencil")
-                .font(.system(size: 44, weight: .light))
-                .foregroundStyle(.secondary)
+                .font(.system(size: 46, weight: .light))
+                .foregroundStyle(.tint)
                 .accessibilityHidden(true)
             Text("Folio")
-                .font(.title2.weight(.semibold))
+                .font(.title.weight(.semibold))
             Text("Add a folder of Excalidraw drawings to get started.")
+                .font(.callout)
                 .foregroundStyle(.secondary)
-            Button("Add Folder…", action: environment.addFolder)
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+            Button(action: environment.addFolder) {
+                Label("Add Folder…", systemImage: "folder.badge.plus")
+            }
+            .prominentGlassButton()
+            .controlSize(.large)
+            .padding(.top, 4)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(nsColor: .windowBackgroundColor))
     }
 
     private var emptyCanvasSelection: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 12) {
             Image(systemName: "scribble.variable")
-                .font(.system(size: 36, weight: .light))
+                .font(.system(size: 40, weight: .light))
                 .foregroundStyle(.tertiary)
                 .accessibilityHidden(true)
             Text("Select an Excalidraw file or create a new one")
                 .font(.callout)
                 .foregroundStyle(.secondary)
-            Button("New Excalidraw", action: environment.newCanvas)
-                .buttonStyle(.bordered)
-                .controlSize(.regular)
+            Button(action: environment.newCanvas) {
+                Label("New Excalidraw", systemImage: "square.and.pencil")
+            }
+            .glassButton()
+            .controlSize(.regular)
+            .padding(.top, 2)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(nsColor: .windowBackgroundColor))
     }
 
     private var searchText: Binding<String> {
@@ -218,12 +260,27 @@ extension MainSplitView {
     @ToolbarContentBuilder
     var detailToolbar: some ToolbarContent {
         DetailShowListToolbar(splitPane: environment.splitPane)
+        if let session = activeMainSession {
+            ToolbarItem(placement: .principal) {
+                CanvasToolDock(session: session)
+            }
+        }
         if #available(macOS 26.0, *) {
             ToolbarSpacer(.flexible)
         }
+        if let session = activeMainSession {
+            ToolbarItemGroup(placement: .primaryAction) {
+                LibraryToolbarButton(session: session)
+            }
+            if #available(macOS 26.0, *) {
+                ToolbarSpacer(.fixed)
+            }
+        }
         ToolbarItemGroup(placement: .primaryAction) {
             searchControl
-            newCanvasButton
+            if activeMainSession == nil {
+                newCanvasButton
+            }
             exportButton
             moreMenu
         }
@@ -237,7 +294,7 @@ extension MainSplitView {
                 placeholder: String(localized: "Search Excalidraw files by name or text…"),
                 onCancel: { environment.clearSearch() }
             )
-            .frame(width: 220)
+            .frame(width: 210)
         } else {
             Button(action: environment.toggleSearch) {
                 Label("Search", systemImage: "magnifyingglass")
@@ -266,28 +323,56 @@ extension MainSplitView {
 
     private var moreMenu: some View {
         Menu {
+            Button(action: environment.newCanvas) {
+                Label("New Excalidraw", systemImage: "square.and.pencil")
+            }
+            .disabled(workspace.rootURLs.isEmpty)
             if let session = environment.activeSession() {
-                Button("Zoom to Fit") { session.command("zoomToFit") }
-                Button("Toggle Library") { session.command("toggleLibrary") }
-                Button("Open in New Window") {
+                Divider()
+                Button {
+                    session.command("zoomToFit")
+                } label: {
+                    Label("Zoom to Fit", systemImage: "arrow.up.left.and.down.right.magnifyingglass")
+                }
+                Button {
+                    session.command("toggleLibrary")
+                } label: {
+                    Label("Toggle Library", systemImage: "books.vertical")
+                }
+                Button {
                     if let id = documents.activeMainTab {
                         documents.moveToNewWindow(id)
                     }
+                } label: {
+                    Label("Open in New Window", systemImage: "macwindow.badge.plus")
                 }
                 Divider()
             }
             ListToggleMenuButton(splitPane: environment.splitPane)
             Divider()
-            Button("Import Library…", action: environment.importLibrary)
-            Button("Export Library…", action: environment.exportLibrary)
+            Button(action: environment.importLibrary) {
+                Label("Import Library…", systemImage: "square.and.arrow.down")
+            }
+            Button(action: environment.exportLibrary) {
+                Label("Export Library…", systemImage: "square.and.arrow.up")
+            }
             Divider()
-            Button("New Folder", action: environment.newFolder)
-            Button("Add Folder…", action: environment.addFolder)
+            Button(action: environment.newFolder) {
+                Label("New Folder", systemImage: "folder.badge.plus")
+            }
+            Button(action: environment.addFolder) {
+                Label("Add Folder…", systemImage: "plus.rectangle.on.folder")
+            }
+            Button(action: environment.switchWorkspace) {
+                Label("Switch Workspace", systemImage: "arrow.left.arrow.right")
+            }
             if updates.repository != nil {
                 Divider()
-                Button("Check for Updates…") {
+                Button {
                     onShowUpdateSettings()
                     Task { await updates.checkManually() }
+                } label: {
+                    Label("Check for Updates…", systemImage: "arrow.triangle.2.circlepath")
                 }
                 .disabled(updates.isBusy)
             }
@@ -295,7 +380,22 @@ extension MainSplitView {
             Label("More", systemImage: "ellipsis")
         }
         .menuIndicator(.hidden)
+        .badge(hasUpdateAvailable ? 1 : 0)
         .help("More Actions")
+    }
+}
+
+struct LibraryToolbarButton: View {
+    @ObservedObject var session: DocumentSession
+
+    var body: some View {
+        Button {
+            session.toggleLibrary()
+        } label: {
+            Label("Library", systemImage: "books.vertical")
+                .foregroundStyle(session.libraryOpen ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+        }
+        .help("Toggle Library")
     }
 }
 
@@ -320,110 +420,13 @@ private struct ListToggleMenuButton: View {
     @ObservedObject var splitPane: SplitPaneState
 
     var body: some View {
-        Button(splitPane.listCollapsed ? "Show Excalidraw List" : "Hide Excalidraw List") {
+        Button {
             splitPane.toggleListCollapsed()
+        } label: {
+            Label(
+                splitPane.listCollapsed ? "Show Excalidraw List" : "Hide Excalidraw List",
+                systemImage: "sidebar.left"
+            )
         }
-    }
-}
-
-struct CanvasDetailPane: View {
-    @ObservedObject var session: DocumentSession
-    let onSaveAs: () -> Void
-
-    var body: some View {
-        VStack(spacing: 0) {
-            WebViewContainer(webView: session.runtime.view)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .overlay(alignment: .top) { notices }
-                .paperSheet()
-            fileStatus
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    @ViewBuilder
-    private var notices: some View {
-        if session.sync.phase == .conflict || session.loadError != nil {
-            VStack(spacing: 8) {
-                if session.sync.phase == .conflict {
-                    ConflictBanner(
-                        onSaveAs: onSaveAs,
-                        onLoadDisk: { session.loadDiskVersion() },
-                        onKeepCanvas: { Task { await session.keepCanvasVersion() } },
-                        canLoadDisk: PathStatus.occupied(session.url)
-                    )
-                }
-                if let error = session.loadError {
-                    HStack(spacing: 8) {
-                        Image(systemName: "exclamationmark.circle.fill")
-                            .foregroundStyle(.red)
-                            .accessibilityHidden(true)
-                        Text(error)
-                            .font(.callout)
-                        Button("Reload") { session.reload() }
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .functionalGlass()
-                }
-            }
-            .padding(12)
-            .groupsFunctionalGlass()
-            .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private var fileStatus: some View {
-        HStack(spacing: 8) {
-            Text(displayPath)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .help(displayPath)
-            Spacer(minLength: 8)
-            Image(systemName: statusSymbol(session))
-                .font(.caption)
-                .foregroundStyle(session.sync.phase == .conflict ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
-                .accessibilityHidden(true)
-            Text(session.statusLine)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-        .padding(.bottom, 14)
-        .frame(maxWidth: .infinity)
-    }
-
-    private var displayPath: String {
-        let path = session.url.path
-        let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path
-        if path == home {
-            return "~"
-        }
-        let prefix = home + "/"
-        if path.hasPrefix(prefix) {
-            return "~/" + path.dropFirst(prefix.count)
-        }
-        return path
-    }
-
-    private func statusSymbol(_ session: DocumentSession) -> String {
-        switch session.sync.phase {
-        case .saving, .dirty, .closing:
-            "arrow.triangle.2.circlepath"
-        case .conflict:
-            "exclamationmark.triangle.fill"
-        case .clean:
-            "checkmark.circle.fill"
-        }
-    }
-}
-
-extension FileIdentity: Identifiable {
-    var id: String {
-        token
     }
 }

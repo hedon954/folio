@@ -300,6 +300,27 @@ extension AppEnvironment {
         watcher.start(paths: workspace.rootURLs.map(\.path))
     }
 
+    func switchWorkspace() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = String(localized: "Switch")
+        if let current = workspace.rootURLs.first {
+            panel.directoryURL = current.deletingLastPathComponent()
+        }
+        guard panel.runModal() == .OK, let target = panel.url else { return }
+        Task {
+            for tab in Array(documents.mainTabs) {
+                guard await documents.close(identity: tab) else { return }
+            }
+            clearSearch()
+            workspace.switchRoot(to: target)
+            watcher.start(paths: workspace.rootURLs.map(\.path))
+            scheduleReferenceScan()
+        }
+    }
+
     func importLibrary() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = []

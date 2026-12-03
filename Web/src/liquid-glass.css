@@ -1,0 +1,312 @@
+:root {
+  --folio-accent: #007aff;
+  --folio-top-inset: 60px;
+  --folio-glass-blur: blur(28px) saturate(190%);
+  --folio-glass-bg-light: rgba(255, 255, 255, 0.72);
+  --folio-glass-bg-light-hover: rgba(255, 255, 255, 0.86);
+  --folio-glass-bg-dark: rgba(34, 34, 38, 0.72);
+  --folio-glass-bg-dark-hover: rgba(48, 48, 54, 0.86);
+  --folio-glass-shadow-light:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.90),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.55),
+    0 0 0 0.5px rgba(0, 0, 0, 0.06),
+    0 4px 14px -3px rgba(0, 0, 0, 0.06),
+    0 1px 3px 0 rgba(0, 0, 0, 0.03);
+  --folio-glass-shadow-dark:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.16),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.08),
+    0 0 0 0.5px rgba(255, 255, 255, 0.10),
+    0 10px 24px -6px rgba(0, 0, 0, 0.44),
+    0 2px 6px -1px rgba(0, 0, 0, 0.24);
+}
+
+/* Adopt macOS system typography and dynamic accent color */
+.excalidraw {
+  --ui-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
+  --color-primary: var(--folio-accent);
+  --color-primary-darker: color-mix(in srgb, var(--folio-accent) 88%, black);
+  --color-primary-darkest: color-mix(in srgb, var(--folio-accent) 74%, black);
+  --color-primary-hover: color-mix(in srgb, var(--folio-accent) 90%, black);
+  --color-primary-light: color-mix(in srgb, var(--folio-accent) 16%, white);
+  --color-primary-light-darker: color-mix(in srgb, var(--folio-accent) 24%, white);
+  --color-selection: var(--folio-accent);
+  --select-highlight-color: var(--folio-accent);
+  --color-slider-thumb: var(--folio-accent);
+  --color-slider-track: color-mix(in srgb, var(--folio-accent) 28%, transparent);
+  --focus-highlight-color: color-mix(in srgb, var(--folio-accent) 55%, transparent);
+  --color-brand-hover: color-mix(in srgb, var(--folio-accent) 88%, black);
+  --color-brand-active: color-mix(in srgb, var(--folio-accent) 76%, black);
+  --color-surface-primary-container: color-mix(in srgb, var(--folio-accent) 15%, transparent);
+  --color-on-primary-container: var(--folio-accent);
+  --island-bg-color: var(--folio-glass-bg-light);
+  --popup-bg-color: rgba(255, 255, 255, 0.86);
+  --sidebar-bg-color: rgba(252, 252, 254, 0.78);
+  --sidebar-border-color: rgba(0, 0, 0, 0.08);
+  --default-border-color: rgba(0, 0, 0, 0.08);
+  --button-hover-bg: rgba(0, 0, 0, 0.055);
+  --button-active-bg: rgba(0, 0, 0, 0.09);
+  --border-radius-md: 9px;
+  --border-radius-lg: 14px;
+  --shadow-island: var(--folio-glass-shadow-light);
+  --sidebar-shadow: var(--folio-glass-shadow-light);
+  font-family: var(--ui-font);
+  -webkit-font-smoothing: antialiased;
+}
+
+.excalidraw.theme--dark {
+  --color-primary: color-mix(in srgb, var(--folio-accent) 88%, white);
+  --color-primary-darker: var(--folio-accent);
+  --color-primary-darkest: color-mix(in srgb, var(--folio-accent) 80%, black);
+  --color-primary-hover: color-mix(in srgb, var(--folio-accent) 80%, white);
+  --color-primary-light: color-mix(in srgb, var(--folio-accent) 24%, transparent);
+  --color-primary-light-darker: color-mix(in srgb, var(--folio-accent) 34%, transparent);
+  --color-surface-primary-container: color-mix(in srgb, var(--folio-accent) 28%, transparent);
+  --color-on-primary-container: color-mix(in srgb, var(--folio-accent) 68%, white);
+  --island-bg-color: var(--folio-glass-bg-dark);
+  --popup-bg-color: rgba(38, 38, 42, 0.88);
+  --sidebar-bg-color: rgba(32, 32, 36, 0.78);
+  --sidebar-border-color: rgba(255, 255, 255, 0.10);
+  --default-border-color: rgba(255, 255, 255, 0.10);
+  --button-hover-bg: rgba(255, 255, 255, 0.09);
+  --button-active-bg: rgba(255, 255, 255, 0.14);
+  --shadow-island: var(--folio-glass-shadow-dark);
+  --sidebar-shadow: var(--folio-glass-shadow-dark);
+}
+
+/* Clear the floating macOS Liquid Glass toolbar while the infinite canvas runs edge-to-edge beneath it */
+.excalidraw .FixedSideContainer_side_top {
+  top: var(--folio-top-inset);
+  left: 14px;
+  right: 14px;
+  bottom: 16px;
+  transition: top 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Native macOS 26 Liquid Glass toolbar hosts the drawing dock, library toggle, and canvas menu */
+.excalidraw .shapes-section,
+.excalidraw .layer-ui__wrapper__top-right,
+.excalidraw .App-menu_top__left > :not(.selected-shape-actions) {
+  display: none !important;
+}
+
+.excalidraw .App-menu_top,
+.excalidraw .App-menu_top__left {
+  gap: 0 !important;
+}
+
+/* Liquid Glass floating islands */
+.excalidraw .Island,
+.excalidraw .App-toolbar,
+.excalidraw .zoom-actions,
+.excalidraw .undo-redo-buttons,
+.excalidraw .dropdown-menu-button,
+.excalidraw .sidebar-trigger,
+.excalidraw .help-icon,
+.excalidraw .dropdown-menu-container,
+.excalidraw .context-menu,
+.excalidraw .popover {
+  -webkit-backdrop-filter: var(--folio-glass-blur);
+  backdrop-filter: var(--folio-glass-blur);
+}
+
+/* Top drawing dock: concentric glass capsule-island */
+.excalidraw .App-toolbar {
+  border-radius: 16px !important;
+  background-color: var(--island-bg-color) !important;
+  box-shadow: var(--shadow-island) !important;
+  border: none !important;
+  padding: 4px !important;
+}
+
+.excalidraw .App-toolbar .ToolIcon__icon {
+  border-radius: 11px !important;
+  transition: background-color 0.14s ease, transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.excalidraw .App-toolbar .ToolIcon__icon:active {
+  transform: scale(0.93);
+}
+
+.excalidraw .App-toolbar__divider {
+  height: 1.25rem;
+  background-color: var(--default-border-color);
+  opacity: 0.9;
+}
+
+/* Top-left menu trigger, top-right library pill, bottom-right help circle */
+.excalidraw .dropdown-menu-button,
+.excalidraw .sidebar-trigger,
+.excalidraw .help-icon {
+  border-radius: 9999px !important;
+  border: none !important;
+  background-color: var(--island-bg-color) !important;
+  box-shadow: var(--shadow-island) !important;
+  transition: background-color 0.14s ease, transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.excalidraw .dropdown-menu-button:hover,
+.excalidraw .sidebar-trigger:hover,
+.excalidraw .help-icon:hover {
+  background-color: var(--folio-glass-bg-light-hover) !important;
+}
+
+.excalidraw.theme--dark .dropdown-menu-button:hover,
+.excalidraw.theme--dark .sidebar-trigger:hover,
+.excalidraw.theme--dark .help-icon:hover {
+  background-color: var(--folio-glass-bg-dark-hover) !important;
+}
+
+.excalidraw .dropdown-menu-button:active,
+.excalidraw .sidebar-trigger:active,
+.excalidraw .help-icon:active {
+  transform: scale(0.94);
+}
+
+.excalidraw .default-sidebar-trigger {
+  padding-inline: 12px !important;
+  gap: 6px;
+}
+
+/* Bottom baseline capsules aligned identically at 36px height & 16px bottom offset */
+.excalidraw .App-menu_bottom {
+  bottom: 16px !important;
+  left: 0 !important;
+  right: 0 !important;
+  padding: 0 16px !important;
+  align-items: center !important;
+}
+
+.excalidraw .layer-ui__wrapper__footer,
+.excalidraw .layer-ui__wrapper__footer-left,
+.excalidraw .layer-ui__wrapper__footer-right {
+  align-items: center !important;
+  height: 36px !important;
+}
+
+.excalidraw .zoom-actions,
+.excalidraw .undo-redo-buttons {
+  height: 36px !important;
+  box-sizing: border-box !important;
+  align-items: center !important;
+  border-radius: 9999px !important;
+  border: none !important;
+  background-color: var(--island-bg-color) !important;
+  box-shadow: var(--shadow-island) !important;
+  padding: 0 3px !important;
+  overflow: hidden;
+}
+
+.excalidraw .zoom-actions .ToolIcon__icon,
+.excalidraw .undo-redo-buttons .ToolIcon__icon,
+.excalidraw .zoom-actions button,
+.excalidraw .undo-redo-buttons button {
+  height: 30px !important;
+  min-width: 30px !important;
+  border-radius: 9999px !important;
+  background-color: transparent !important;
+  border: none !important;
+}
+
+.excalidraw .zoom-actions .zoom-button {
+  min-width: 48px !important;
+  padding-inline: 6px !important;
+  font-size: 12px !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.excalidraw .help-icon {
+  width: 36px !important;
+  height: 36px !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.excalidraw .zoom-actions button:hover,
+.excalidraw .undo-redo-buttons button:hover {
+  background-color: var(--button-hover-bg) !important;
+}
+
+/* Left properties panel: refined floating glass card */
+.excalidraw .App-menu__left {
+  border-radius: 16px !important;
+  background-color: var(--island-bg-color) !important;
+  box-shadow: var(--shadow-island) !important;
+  border: none !important;
+}
+
+/* Right Library sidebar: floating Tahoe Liquid Glass Inspector card */
+.excalidraw .sidebar {
+  top: var(--folio-top-inset) !important;
+  right: 14px !important;
+  bottom: 64px !important;
+  height: auto !important;
+  border-radius: 18px !important;
+  border: none !important;
+  background-color: var(--sidebar-bg-color) !important;
+  box-shadow: var(--sidebar-shadow) !important;
+  -webkit-backdrop-filter: var(--folio-glass-blur);
+  backdrop-filter: var(--folio-glass-blur);
+  transition: top 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Menus & popovers */
+.excalidraw .dropdown-menu-container,
+.excalidraw .context-menu {
+  border-radius: 14px !important;
+  padding: 5px !important;
+  background-color: var(--popup-bg-color) !important;
+  box-shadow: var(--shadow-island) !important;
+  border: none !important;
+}
+
+.excalidraw .context-menu hr {
+  margin: 4px 8px !important;
+  border-color: var(--default-border-color) !important;
+  opacity: 0.75;
+}
+
+.excalidraw .dropdown-menu-item,
+.excalidraw .context-menu li button {
+  border-radius: 8px !important;
+}
+
+/* Hint viewer sits cleanly above bottom capsules */
+.excalidraw .HintViewer {
+  bottom: 58px !important;
+}
+
+/* Respect macOS Reduce Transparency accessibility setting */
+@media (prefers-reduced-transparency: reduce) {
+  .excalidraw {
+    --island-bg-color: #ffffff;
+    --popup-bg-color: #ffffff;
+    --sidebar-bg-color: #f7f7f8;
+    --shadow-island: 0 0 0 1px rgba(0, 0, 0, 0.16), 0 4px 12px rgba(0, 0, 0, 0.08);
+    --sidebar-shadow: 0 0 0 1px rgba(0, 0, 0, 0.16), 0 8px 20px rgba(0, 0, 0, 0.10);
+  }
+
+  .excalidraw.theme--dark {
+    --island-bg-color: #242426;
+    --popup-bg-color: #28282b;
+    --sidebar-bg-color: #222225;
+    --shadow-island: 0 0 0 1px rgba(255, 255, 255, 0.18), 0 6px 16px rgba(0, 0, 0, 0.45);
+    --sidebar-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18), 0 10px 24px rgba(0, 0, 0, 0.55);
+  }
+
+  .excalidraw .Island,
+  .excalidraw .App-toolbar,
+  .excalidraw .zoom-actions,
+  .excalidraw .undo-redo-buttons,
+  .excalidraw .dropdown-menu-button,
+  .excalidraw .sidebar-trigger,
+  .excalidraw .help-icon,
+  .excalidraw .dropdown-menu-container,
+  .excalidraw .context-menu,
+  .excalidraw .popover,
+  .excalidraw .sidebar {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}

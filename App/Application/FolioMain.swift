@@ -73,6 +73,7 @@ private struct FolioApp: App {
         WindowGroup(for: FileIdentity.self) { $identity in
             StandaloneCanvas(identity: identity, environment: environment)
         }
+        .windowToolbarStyle(.unified)
         .defaultSize(width: 960, height: 700)
     }
 
@@ -97,6 +98,20 @@ private struct StandaloneCanvas: View {
         if let identity, let session = environment.documents.session(identity) {
             CanvasDetailPane(session: session, onSaveAs: { saveAs(session) })
                 .navigationTitle(session.url.deletingPathExtension().lastPathComponent)
+                .toolbar {
+                    ToolbarItem(placement: .principal) {
+                        CanvasToolDock(session: session)
+                    }
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        LibraryToolbarButton(session: session)
+                        Button {
+                            environment.exportTarget = identity
+                        } label: {
+                            Label("Export", systemImage: "square.and.arrow.up")
+                        }
+                        .help("Export…")
+                    }
+                }
                 .background(WindowIdentifying(token: identity.token))
                 .onDisappear {
                     guard !environment.documents.mainTabs.contains(identity) else { return }

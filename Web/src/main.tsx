@@ -1,6 +1,7 @@
 import "./assetPath"
 import { Excalidraw, MainMenu, exportToBlob, exportToCanvas, exportToSvg, restoreAppState, restoreElements } from "@excalidraw/excalidraw"
 import "@excalidraw/excalidraw/index.css"
+import "./liquid-glass.css"
 import { Component, useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { createRoot } from "react-dom/client"
 import { resolveExportElements } from "./exporter"
@@ -28,6 +29,8 @@ type Inbound = {
   key?: string
   value?: unknown
   save?: boolean
+  topInset?: number
+  tool?: string
 }
 
 declare global {
@@ -100,6 +103,7 @@ function CanvasApp() {
   const lastFilesRef = useRef<unknown>(null)
   const applyingLoad = useRef(false)
   const lastFontRef = useRef<number | null>(null)
+  const lastToolStateRef = useRef<string>("")
   const timerRef = useRef<number | null>(null)
   const queueRef = useRef<Inbound[]>([])
   const [theme, setTheme] = useState<"light" | "dark">("light")
@@ -127,6 +131,30 @@ function CanvasApp() {
       case "setLanguage":
         if (message.language) setLangCode(excalidrawLanguage(message.language))
         break
+      case "setAppearance":
+        if (message.accentColor) applyAccent(message.accentColor)
+        if (message.theme === "light" || message.theme === "dark") {
+          setTheme(message.theme)
+          api.updateScene?.({ appState: { theme: message.theme } })
+        }
+        break
+      case "setInsets":
+        if (typeof message.topInset === "number") applyTopInset(message.topInset)
+        break
+      case "setTool":
+        if (message.tool) {
+          api.setActiveTool?.({ type: message.tool })
+          publishToolState(api.getAppState?.(), lastToolStateRef)
+        }
+        break
+      case "toggleToolLock": {
+        const current = api.getAppState?.()?.activeTool
+        if (current) {
+          api.setActiveTool?.({ ...current, locked: !current.locked })
+          publishToolState(api.getAppState?.(), lastToolStateRef)
+        }
+        break
+      }
       case "flush":
         if (timerRef.current) {
           window.clearTimeout(timerRef.current)
@@ -204,6 +232,7 @@ function CanvasApp() {
         theme={theme}
         excalidrawAPI={handleAPI}
         onChange={(elements: any, appState: any, files: any) => {
+          publishToolState(appState, lastToolStateRef)
           if (applyingLoad.current || lastFingerprintRef.current === null) return
           const family = appState?.currentItemFontFamily
           if (typeof family === "number" && family !== lastFontRef.current) {
@@ -288,6 +317,8 @@ function CanvasApp() {
         api.addFiles(fileValues as never)
       }
       const nextTheme = message.theme ?? "light"
+      if (message.accentColor) applyAccent(message.accentColor)
+      if (typeof message.topInset === "number") applyTopInset(message.topInset)
       const restoredAppState = restoreAppState(rawAppState as never, null)
       const nextAppState = {
         ...restoredAppState,
@@ -362,7 +393,18 @@ function runCommand(api: any, action: string | undefined) {
       api.scrollToContent(undefined, { fitToViewport: true })
       break
     case "toggleLibrary":
-      api.toggleSidebar({ name: "library" })
+      api.toggleSidebar({ name: "default", tab: "library" })
+      break
+    case "toggleGrid": {
+      const current = api.getAppState?.()
+      api.updateScene?.({ appState: { gridModeEnabled: !current?.gridModeEnabled } })
+      break
+    }
+    case "findOnCanvas":
+      api.updateScene?.({ appState: { openSidebar: { name: "default", tab: "search" } } })
+      break
+    case "clearCanvas":
+      api.updateScene?.({ elements: [] })
       break
     default:
       break
@@ -468,6 +510,25 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
   return btoa(binary)
 }
 
+function applyAccent(color: string) {
+  document.documentElement.style.setProperty("--folio-accent", color)
+}
+
+function applyTopInset(topInset: number) {
+  document.documentElement.style.setProperty("--folio-top-inset", `${Math.max(12, Math.round(topInset))}px`)
+}
+
+function publishToolState(appState: any, lastRef: { current: string }) {
+  if (!appState) return
+  const tool = typeof appState.activeTool?.type === "string" ? appState.activeTool.type : "selection"
+  const locked = Boolean(appState.activeTool?.locked)
+  const libraryOpen = appState.openSidebar?.name === "default" && (appState.openSidebar?.tab ?? "library") === "library"
+  const key = `${tool}|${locked ? 1 : 0}|${libraryOpen ? 1 : 0}`
+  if (key === lastRef.current) return
+  lastRef.current = key
+  post({ type: "toolState", tool, locked, libraryOpen })
+}
+
 function post(payload: Record<string, unknown>) {
   window.webkit?.messageHandlers?.folioBridge?.postMessage(payload)
 }
@@ -475,4 +536,10 @@ function post(payload: Record<string, unknown>) {
 document.addEventListener("click", (event) => {
   const target = event.target
   if (target instanceof Element && target.closest("a")) event.preventDefault()
+})
+
+window.addEventListener("blur", () => {
+  if (document.querySelector(".context-menu")) {
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true }))
+  }
 })

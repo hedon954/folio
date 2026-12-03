@@ -143,6 +143,17 @@ final class WorkspaceStore: ObservableObject {
         refresh()
     }
 
+    func switchRoot(to url: URL) {
+        let folder = url.standardizedFileURL.resolvingSymlinksInPath()
+        guard PathStatus.isDirectory(folder) else { return }
+        rootURLs = [folder]
+        expandedFolders = []
+        selectedFolder = folder
+        rememberMainFile(nil)
+        persist()
+        refresh()
+    }
+
     func removeRoot(_ url: URL) {
         rootURLs.removeAll { $0.path == url.path }
         if selectedFolder?.path == url.path {

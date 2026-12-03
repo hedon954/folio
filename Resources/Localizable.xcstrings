@@ -936,6 +936,23 @@
         }
       }
     },
+    "Appearance": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外观"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外觀"
+          }
+        }
+      }
+    },
     "Background": {
       "extractionState": "manual",
       "localizations": {
@@ -951,6 +968,184 @@
             "value": "背景"
           }
         }
+      }
+    },
+    "Scene Data": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画布数据"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "畫布資料"
+          }
+        }
+      }
+    },
+    "Hand (H)": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "抓手工具 (H)" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "抓手工具 (H)" } }
+      }
+    },
+    "Selection (V / 1)": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "选择 (V / 1)" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "選取 (V / 1)" } }
+      }
+    },
+    "Rectangle (R / 2)": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "矩形 (R / 2)" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "矩形 (R / 2)" } }
+      }
+    },
+    "Diamond (D / 3)": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "菱形 (D / 3)" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "菱形 (D / 3)" } }
+      }
+    },
+    "Ellipse (O / 4)": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "椭圆 (O / 4)" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "橢圓 (O / 4)" } }
+      }
+    },
+    "Arrow (A / 5)": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "箭头 (A / 5)" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "箭頭 (A / 5)" } }
+      }
+    },
+    "Line (L / 6)": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "线条 (L / 6)" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "線條 (L / 6)" } }
+      }
+    },
+    "Draw (P / 7)": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "自由绘制 (P / 7)" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "自由繪製 (P / 7)" } }
+      }
+    },
+    "Text (T / 8)": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "文字 (T / 8)" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "文字 (T / 8)" } }
+      }
+    },
+    "Insert Image (9)": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "插入图片 (9)" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "插入圖片 (9)" } }
+      }
+    },
+    "Eraser (E / 0)": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "橡皮擦 (E / 0)" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "橡皮擦 (E / 0)" } }
+      }
+    },
+    "Frame": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "画框" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "畫框" } }
+      }
+    },
+    "Frame (F)": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "画框 (F)" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "畫框 (F)" } }
+      }
+    },
+    "Laser Pointer": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "激光笔" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "雷射筆" } }
+      }
+    },
+    "Laser Pointer (K)": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "激光笔 (K)" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "雷射筆 (K)" } }
+      }
+    },
+    "Keep Selected Tool Active (Q)": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "保持当前工具激活 (Q)" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "保持目前工具啟用 (Q)" } }
+      }
+    },
+    "More Drawing Tools": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "更多绘图工具" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "更多繪圖工具" } }
+      }
+    },
+    "Toggle Grid": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "切换网格" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "切換格線" } }
+      }
+    },
+    "Find on Canvas": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "在画布中查找" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "在畫布中尋找" } }
+      }
+    },
+    "Clear Canvas": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "清空画布" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "清空畫布" } }
+      }
+    },
+    "Switch Workspace": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "切换工作区" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "切換工作區" } }
+      }
+    },
+    "Switch": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "切换" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "切換" } }
+      }
+    },
+    "Refresh Workspace": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "刷新工作区" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "重新整理工作區" } }
       }
     },
     "Choose an Excalidraw file in the workspace.": {

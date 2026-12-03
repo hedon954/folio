@@ -50,35 +50,45 @@ struct SidebarPane: View {
         .listStyle(.sidebar)
         .contextMenu {
             if let root = environment.rootForBlankMenu() {
-                Button("New Folder") { environment.newFolder(in: root) }
+                Button {
+                    environment.newFolder(in: root)
+                } label: {
+                    Label("New Folder", systemImage: "folder.badge.plus")
+                }
+                .keyboardShortcut("n", modifiers: [.command, .shift])
+                Button(action: environment.newCanvas) {
+                    Label("New Excalidraw", systemImage: "square.and.pencil")
+                }
+                .keyboardShortcut("n", modifiers: .command)
+                Divider()
             }
+            Button(action: environment.switchWorkspace) {
+                Label("Switch Workspace", systemImage: "arrow.left.arrow.right")
+            }
+            Button(action: environment.addFolder) {
+                Label("Add Folder…", systemImage: "plus.rectangle.on.folder")
+            }
+            .keyboardShortcut("o", modifiers: [.command, .shift])
+            if let root = environment.rootForBlankMenu() {
+                Button {
+                    workspace.reveal(root)
+                } label: {
+                    Label("Show in Finder", systemImage: "folder")
+                }
+            }
+            Divider()
+            Button {
+                workspace.refresh()
+            } label: {
+                Label("Refresh Workspace", systemImage: "arrow.clockwise")
+            }
+            Button(action: onOpenSettings) {
+                Label("Settings…", systemImage: "gearshape")
+            }
+            .keyboardShortcut(",", modifiers: .command)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            HStack(spacing: 6) {
-                if workspace.scanning {
-                    ProgressView()
-                        .controlSize(.mini)
-                    Text("Scanning…")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 0)
-                Button(action: onOpenSettings) {
-                    Image(systemName: "gearshape")
-                        .font(.body)
-                        .foregroundStyle(.secondary)
-                        .frame(width: 28, height: 28)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel("Settings…")
-                .help("Settings…")
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-        }
-        .toolbar {
-            SidebarAddFolderToolbar(splitPane: environment.splitPane, action: environment.addFolder)
+            SidebarFooterBar(scanning: workspace.scanning, onOpenSettings: onOpenSettings)
         }
     }
 
@@ -148,26 +158,24 @@ struct FolderRow: View {
     @ObservedObject var workspace: WorkspaceStore
 
     var body: some View {
-        HStack(spacing: 7) {
-            Image(systemName: "folder")
-                .foregroundStyle(.secondary)
+        Group {
             if environment.isRenaming(node.url) {
-                StemField(
-                    text: $environment.renameText,
-                    stemLength: node.name.count,
-                    onCommit: { environment.commitRename() },
-                    onCancel: { environment.cancelRename() }
-                )
+                HStack(spacing: 7) {
+                    Image(systemName: "folder")
+                        .foregroundStyle(.tint)
+                    StemField(
+                        text: $environment.renameText,
+                        stemLength: node.name.count,
+                        onCommit: { environment.commitRename() },
+                        onCancel: { environment.cancelRename() }
+                    )
+                }
             } else {
-                Text(node.name)
+                Label(node.name, systemImage: "folder")
                     .lineLimit(1)
                     .help(node.name)
+                    .badge(workspace.canvases(in: node.url).count)
             }
-            Spacer(minLength: 8)
-            Text("\(workspace.canvases(in: node.url).count)")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
         }
         .tag(node.url)
         .contextMenu { folderMenu(node.url) }
@@ -181,14 +189,34 @@ struct FolderRow: View {
 
     @ViewBuilder
     private func folderMenu(_ url: URL) -> some View {
-        Button("New Excalidraw") { make(in: url, canvas: true) }
-        Button("New Folder") { make(in: url, canvas: false) }
+        Button {
+            make(in: url, canvas: true)
+        } label: {
+            Label("New Excalidraw", systemImage: "square.and.pencil")
+        }
+        Button {
+            make(in: url, canvas: false)
+        } label: {
+            Label("New Folder", systemImage: "folder.badge.plus")
+        }
         Divider()
         if !workspace.isRoot(url) {
-            Button("Rename") { environment.beginRename(url) }
-            Button("Move to Trash") { environment.confirmTrash(url) }
+            Button {
+                environment.beginRename(url)
+            } label: {
+                Label("Rename", systemImage: "pencil")
+            }
+            Button(role: .destructive) {
+                environment.confirmTrash(url)
+            } label: {
+                Label("Move to Trash", systemImage: "trash")
+            }
         }
-        Button("Show in Finder") { workspace.reveal(url) }
+        Button {
+            workspace.reveal(url)
+        } label: {
+            Label("Show in Finder", systemImage: "folder")
+        }
     }
 
     private func make(in folder: URL, canvas: Bool) {
@@ -201,22 +229,41 @@ struct FolderRow: View {
     }
 }
 
-private struct SidebarAddFolderToolbar: ToolbarContent {
-    @ObservedObject var splitPane: SplitPaneState
-    let action: () -> Void
+private struct SidebarFooterBar: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var hoveredSettings = false
+    let scanning: Bool
+    let onOpenSettings: () -> Void
 
-    var body: some ToolbarContent {
-        if !splitPane.sidebarCollapsed {
-            if #available(macOS 26.0, *) {
-                ToolbarSpacer(.flexible)
+    var body: some View {
+        HStack(spacing: 8) {
+            if scanning {
+                ProgressView()
+                    .controlSize(.mini)
+                Text("Scanning…")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
-            ToolbarItem(placement: .automatic) {
-                Button(action: action) {
-                    Label("Add Folder", systemImage: "folder.badge.plus")
-                        .offset(x: 10)
-                }
-                .help("Add Folder…")
+            Spacer(minLength: 0)
+            Button(action: onOpenSettings) {
+                Image(systemName: "gearshape")
+                    .font(.system(size: 15, weight: .regular))
+                    .foregroundStyle(Color.primary.opacity(hoveredSettings ? 0.92 : 0.72))
+                    .frame(width: 32, height: 32)
+                    .background {
+                        if hoveredSettings {
+                            Circle().fill(FolioChrome.hoverWash(colorScheme))
+                        }
+                    }
+                    .contentShape(Circle())
             }
+            .buttonStyle(.plain)
+            .onHover { hoveredSettings = $0 }
+            .accessibilityLabel("Settings…")
+            .help("Settings…")
         }
+        .frame(height: 36)
+        .padding(.horizontal, 10)
+        .padding(.bottom, 8)
     }
 }

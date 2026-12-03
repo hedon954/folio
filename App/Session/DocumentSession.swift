@@ -8,6 +8,9 @@ final class DocumentSession: ObservableObject {
     @Published private(set) var url: URL
     @Published private(set) var sync: DocumentSync
     @Published private(set) var statusLine = ""
+    @Published private(set) var activeTool: CanvasTool = .selection
+    @Published private(set) var toolLocked = false
+    @Published private(set) var libraryOpen = false
     @Published var loadError: String?
     let runtime = ExcalidrawRuntime()
     var onSaved: ((URL) -> Void)?
@@ -131,6 +134,20 @@ final class DocumentSession: ObservableObject {
         runtime.send(["type": "command", "action": action])
     }
 
+    func selectTool(_ tool: CanvasTool) {
+        activeTool = tool
+        runtime.send(["type": "setTool", "tool": tool.rawValue])
+    }
+
+    func toggleToolLock() {
+        toolLocked.toggle()
+        runtime.send(["type": "toggleToolLock"])
+    }
+
+    func toggleLibrary() {
+        command("toggleLibrary")
+    }
+
     func stop() {
         runtime.stop()
     }
@@ -173,6 +190,21 @@ final class DocumentSession: ObservableObject {
 
     func setLanguage(_ language: String) {
         runtime.send(["type": "setLanguage", "language": language])
+    }
+
+    func setAppearance(_ appearance: (theme: String, accent: String)) {
+        runtime.send([
+            "type": "setAppearance",
+            "theme": appearance.theme,
+            "accentColor": appearance.accent
+        ])
+    }
+
+    func setTopInset(_ inset: CGFloat) {
+        runtime.send([
+            "type": "setInsets",
+            "topInset": Int(inset.rounded())
+        ])
     }
 
     func adoptReferenceFile(hash: String, edges: [ExcalidrawReferences.Edge]) {
@@ -292,8 +324,22 @@ extension DocumentSession: CanvasRuntimeDelegate {
             }
         case let .fontFamily(family):
             FontPreference.remember(family)
+        case let .toolState(tool, locked, library):
+            handleToolState(tool: tool, locked: locked, libraryOpen: library)
         case let .failed(text):
             loadError = text
+        }
+    }
+
+    private func handleToolState(tool: String, locked: Bool, libraryOpen: Bool) {
+        if let mapped = CanvasTool(rawValue: tool), activeTool != mapped {
+            activeTool = mapped
+        }
+        if toolLocked != locked {
+            toolLocked = locked
+        }
+        if self.libraryOpen != libraryOpen {
+            self.libraryOpen = libraryOpen
         }
     }
 

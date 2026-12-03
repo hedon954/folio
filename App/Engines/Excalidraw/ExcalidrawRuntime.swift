@@ -9,6 +9,7 @@ enum CanvasInbound: Equatable {
     case flushed(sessionID: String, epoch: Int64, requestID: String, sceneJSON: String, isDirty: Bool)
     case exportResponse(requestID: String, svg: String?, base64: String?, elementCount: Int, error: String?)
     case fontFamily(Int)
+    case toolState(tool: String, locked: Bool, libraryOpen: Bool)
     case failed(String)
 }
 
@@ -18,7 +19,7 @@ protocol CanvasRuntimeDelegate: AnyObject {
 }
 
 @MainActor
-final class ExcalidrawRuntime: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
+final class ExcalidrawRuntime: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
     private static var cachedOfflineRules: WKContentRuleList?
     let view: WKWebView
     weak var delegate: CanvasRuntimeDelegate?
@@ -36,6 +37,7 @@ final class ExcalidrawRuntime: NSObject, WKScriptMessageHandler, WKNavigationDel
         bridge.target = self
         controller.add(bridge, name: "folioBridge")
         view.navigationDelegate = self
+        view.uiDelegate = self
         view.alphaValue = 0
         view.setValue(false, forKey: "drawsBackground")
     }
@@ -114,6 +116,25 @@ final class ExcalidrawRuntime: NSObject, WKScriptMessageHandler, WKNavigationDel
         delegate?.canvas(self, didReceive: .failed(String(localized: "The drawing engine stopped unexpectedly.")))
     }
 
+    func webView(
+        _ webView: WKWebView,
+        runOpenPanelWith parameters: WKOpenPanelParameters,
+        initiatedByFrame frame: WKFrameInfo,
+        completionHandler: @escaping @MainActor @Sendable ([URL]?) -> Void
+    ) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = parameters.allowsDirectories
+        panel.allowsMultipleSelection = parameters.allowsMultipleSelection
+        if let window = webView.window {
+            panel.beginSheetModal(for: window) { response in
+                completionHandler(response == .OK ? panel.urls : nil)
+            }
+        } else {
+            completionHandler(panel.runModal() == .OK ? panel.urls : nil)
+        }
+    }
+
     private func evaluate(_ script: String) {
         guard pageReady else {
             pendingScripts.append(script)
@@ -164,6 +185,12 @@ final class ExcalidrawRuntime: NSObject, WKScriptMessageHandler, WKNavigationDel
             return .failed(body["message"] as? String ?? "The drawing engine failed.")
         case "fontFamily":
             return .fontFamily((body["family"] as? NSNumber)?.intValue ?? 0)
+        case "toolState":
+            return .toolState(
+                tool: body["tool"] as? String ?? "selection",
+                locked: body["locked"] as? Bool ?? false,
+                libraryOpen: body["libraryOpen"] as? Bool ?? false
+            )
         default:
             return .failed("Unknown message \(type)")
         }

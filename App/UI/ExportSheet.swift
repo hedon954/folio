@@ -15,33 +15,94 @@ struct ExportSheet: View {
     @State private var notice: String?
 
     var body: some View {
-        Form {
-            Picker("Background", selection: $options.background) {
-                Text("Transparent").tag("transparent")
-                Text("Keep Excalidraw background").tag("canvas")
-            }
-            Picker("Theme", selection: $options.theme) {
-                Text("Light").tag("light")
-                Text("Dark").tag("dark")
-                Text("Match Excalidraw").tag("current")
-            }
-            Toggle("Embed scene", isOn: $options.embedScene)
-            if let notice {
-                Text(notice).foregroundStyle(.secondary)
-            }
-            HStack {
-                Button("Export SVG") { Task { await export(format: "svg", copy: false) } }
-                Button("Copy SVG") { Task { await export(format: "svg", copy: true) } }
-                Button("Export PNG") { Task { await export(format: "png", copy: false) } }
-                Button("Copy PNG") { Task { await export(format: "png", copy: true) } }
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.title3.weight(.medium))
+                    .foregroundStyle(.tint)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Export")
+                        .font(.headline)
+                    Text(session.url.deletingPathExtension().lastPathComponent)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
                 Spacer()
-                Button("Cancel", action: onDismiss)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 18)
+            .padding(.bottom, 8)
+
+            Form {
+                Section("Appearance") {
+                    Picker("Background", selection: $options.background) {
+                        Text("Transparent").tag("transparent")
+                        Text("Keep Excalidraw background").tag("canvas")
+                    }
+                    Picker("Theme", selection: $options.theme) {
+                        Text("Light").tag("light")
+                        Text("Dark").tag("dark")
+                        Text("Match Excalidraw").tag("current")
+                    }
+                }
+                Section("Scene Data") {
+                    Toggle("Embed scene", isOn: $options.embedScene)
+                }
+            }
+            .formStyle(.grouped)
+            .scrollDisabled(true)
+
+            if let notice {
+                HStack(spacing: 6) {
+                    Image(systemName: "info.circle")
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                    Text(notice)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 10)
+            }
+
+            HStack(spacing: 8) {
+                Button("Cancel", role: .cancel, action: onDismiss)
+                    .glassButton()
+                    .keyboardShortcut(.cancelAction)
+                Spacer()
+                Button {
+                    Task { await export(format: "svg", copy: true) }
+                } label: {
+                    Label("Copy SVG", systemImage: "doc.on.clipboard")
+                }
+                .glassButton()
+                Button {
+                    Task { await export(format: "png", copy: true) }
+                } label: {
+                    Label("Copy PNG", systemImage: "doc.on.clipboard")
+                }
+                .glassButton()
+                Button {
+                    Task { await export(format: "svg", copy: false) }
+                } label: {
+                    Label("Export SVG", systemImage: "square.and.arrow.down")
+                }
+                .glassButton()
+                Button {
+                    Task { await export(format: "png", copy: false) }
+                } label: {
+                    Label("Export PNG", systemImage: "square.and.arrow.down")
+                }
+                .prominentGlassButton()
             }
             .disabled(busy)
+            .padding(.horizontal, 20)
+            .padding(.top, 6)
+            .padding(.bottom, 18)
         }
-        .formStyle(.grouped)
-        .padding(20)
-        .frame(width: 560)
+        .frame(width: 580)
     }
 
     private func export(format: String, copy: Bool) async {

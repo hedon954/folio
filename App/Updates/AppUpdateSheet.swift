@@ -29,9 +29,12 @@ struct AppUpdateSheet: View {
             } else {
                 HStack {
                     Spacer()
-                    Button("Close") { updates.showsSheet = false }
+                    Button("Close", role: .cancel) { updates.showsSheet = false }
+                        .glassButton()
+                        .keyboardShortcut(.cancelAction)
                     if case .failed = updates.status {
                         Button("Retry") { Task { await updates.checkManually() } }
+                            .prominentGlassButton()
                     }
                 }
             }
@@ -74,10 +77,11 @@ struct UpdateInstallControls: View {
                 Spacer()
                 if let dismiss {
                     Button("Later", action: dismiss)
+                        .glassButton()
                 }
                 if offer.asset != nil {
                     Button("Update Now", action: updates.installCurrentOffer)
-                        .buttonStyle(.borderedProminent)
+                        .prominentGlassButton()
                 } else {
                     Text("This release has no verifiable DMG.").foregroundStyle(.secondary)
                 }

@@ -71,9 +71,15 @@ struct AppUpdateSettingsPage: View {
             }
 
             Section {
-                Button(updates.status == .checking ? LocalizedStringKey("Checking…") : "Check for Updates") {
+                Button {
                     Task { await updates.checkManually() }
+                } label: {
+                    Label(
+                        updates.status == .checking ? LocalizedStringKey("Checking…") : "Check for Updates",
+                        systemImage: "arrow.triangle.2.circlepath"
+                    )
                 }
+                .glassButton()
                 .disabled(updates.isBusy)
                 switch updates.status {
                 case .checking:
