@@ -2,10 +2,18 @@
 
 ## [Unreleased]
 
-- Reopening Folio shows the last folder in its place in the sidebar. A folder inside another folder is expanded and scrolled into view, along with the last open drawing.
-- Redesign the main and standalone canvas windows for macOS 26 Liquid Glass: the Excalidraw canvas runs edge-to-edge beneath a single unified glass toolbar that integrates the drawing tools, library toggle, compact search button, export, and more actions; Excalidraw's floating panels and bottom controls adopt frosted glass and the macOS system accent color; the file path and live save status float in an adaptive bottom-trailing glass capsule; sidebar folders use native icons and counts, the redundant top-sidebar add-folder button is removed, and the sidebar context menu adds Switch Workspace; file cards, sheets, and context menus adopt Tahoe polish and SF Symbols while honoring Reduce Transparency.
-- Require macOS 15.0 or later, matching the macOS app template. Update release notes render with Textual, including headings, lists, quotes, links, and code.
-- Download an update through the configured HTTP or SOCKS proxy, then try a direct connection if that download fails. A machine without a proxy still downloads directly.
+## [0.0.4] - 2026-12-04
+
+- Redesign the main and standalone canvas windows for macOS 26 Liquid Glass: the Excalidraw canvas runs edge-to-edge beneath a single unified glass toolbar that integrates Excalidraw's drawing tools (with `1`–`0` shortcut badges and synchronized keyboard state), working Library inspector toggle, auto-collapsing compact search button, export, and more actions.
+- Restyle Excalidraw's floating panels, context menu, and bottom zoom/undo/help controls with frosted glass and the macOS system accent color, and align the bottom row (sidebar Settings button, file count, zoom/undo pills, centered adaptive path/save status glass capsule, and help circle) onto a single baseline.
+- Unify sidebar and file-list blank-area context menus with grouped actions, SF Symbols, and keyboard shortcuts, remove the redundant top-sidebar add-folder toolbar button, and add Switch Workspace to switch workspace roots safely after flushing open canvases.
+- Reopening Folio restores nested expanded folders and scrolls the last selected folder into view alongside the last open drawing.
+- Require macOS 15.0 or later, matching the macOS app template, and render update release notes with Textual (headings, lists, quotes, links, and code).
+- Download updates through the configured HTTP or SOCKS proxy before falling back to a direct connection.
+- Compatibility and distribution: requires macOS 15.0 or later (Universal 2 binary for Apple Silicon and Intel), remains fully offline for drawing, fonts, export, and thumbnails, and is ad hoc signed (not notarized).
+- Migration: existing `.excalidraw` files and workspaces open unchanged; users on macOS 14 remain on v0.0.3.
+- Privacy: Folio does not call the network for drawing; only manual or automatic update checks and downloads contact GitHub Releases.
+- Known limitations: Gatekeeper warns because the build is ad hoc signed and not notarized; Reduce Transparency replaces custom Liquid Glass surfaces with high-contrast opaque surfaces.
 
 ## [0.0.3] - 2026-12-03
 

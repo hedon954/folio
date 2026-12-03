@@ -1,7 +1,7 @@
 # Folio — update notes and download routes
 
 - Status: Accepted
-- Version: unreleased
+- Version: 0.0.4
 - Requirements: [Folio v0.0.1](../prd/v0.0.1-2026-12-01.md)
 - Revises: none
 - Based on: [在 macOS 15 上用 Textual 渲染更新说明](../adr/0001-macos-15-textual-release-notes.md)
