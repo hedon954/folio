@@ -39,7 +39,12 @@ private struct FolioApp: App {
                 onShowUpdateSettings: { showUpdateSettings() }
             )
             .frame(minWidth: 920, minHeight: 580)
-            .onAppear { delegate.environment = environment }
+            .onAppear {
+                delegate.environment = environment
+                updates.prepareForQuit = { [weak environment] in
+                    await environment?.documents.flushForQuit() ?? true
+                }
+            }
             .task { await updates.startIfNeeded() }
         }
         .windowToolbarStyle(.unified)
@@ -66,6 +71,12 @@ private struct FolioApp: App {
             SettingsView(destination: $destination, updates: updates)
                 .frame(minHeight: 360)
                 .sheet(isPresented: $updates.showsSheet) { AppUpdateSheet(updates: updates) }
+                .onAppear {
+                    delegate.environment = environment
+                    updates.prepareForQuit = { [weak environment] in
+                        await environment?.documents.flushForQuit() ?? true
+                    }
+                }
         }
         .defaultSize(width: 940, height: 520)
         .windowToolbarStyle(.unified(showsTitle: false))
@@ -143,7 +154,8 @@ final class FolioAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        environment?.requestQuit()
+        guard let environment else { return .terminateNow }
+        environment.requestQuit()
         return .terminateLater
     }
 }

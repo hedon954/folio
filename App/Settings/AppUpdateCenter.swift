@@ -20,6 +20,7 @@ final class AppUpdateCenter: ObservableObject {
     @Published private(set) var downloadFraction: Double?
     @Published private(set) var installMessage = ""
     @Published private(set) var isInstalling = false
+    var prepareForQuit: @MainActor () async -> Bool = { true }
     private var download: Task<Void, Never>?
 
     var isBusy: Bool {
@@ -43,29 +44,35 @@ final class AppUpdateCenter: ObservableObject {
                 }
                 do {
                     try Task.checkCancellation()
-                    let helper = try AppUpdateInstaller.scheduleRelaunch(stage: stage, target: target)
-                    helper.terminationHandler = { [weak self] _ in
-                        Task { @MainActor in
-                            self?.isInstalling = false
-                            self?.installMessage = String(localized: "The app did not quit. The update was canceled.")
-                        }
+                    guard await prepareForQuit() else {
+                        try? FileManager.default.removeItem(at: stage)
+                        installMessage = String(localized: "The app did not quit. The update was canceled.")
+                        return
                     }
+                    try AppUpdateInstaller.scheduleRelaunch(stage: stage, target: target)
                 } catch {
                     try? FileManager.default.removeItem(at: stage)
                     throw error
                 }
                 isInstalling = true
                 showsSheet = false
-                for window in NSApp.windows {
-                    if let sheet = window.attachedSheet {
-                        window.endSheet(sheet)
-                    }
+                requestReplacementQuit()
+                Task { @MainActor [weak self] in
+                    try? await Task.sleep(for: .seconds(2))
+                    guard self?.isInstalling == true else { return }
+                    exit(0)
                 }
-                DispatchQueue.main.async { NSApp.terminate(nil) }
             } catch {
                 installMessage = Task.isCancelled ? String(localized: "Update canceled.") : error.localizedDescription
             }
         }
+    }
+
+    private func requestReplacementQuit() {
+        for window in NSApp.windows {
+            window.attachedSheet?.orderOut(nil)
+        }
+        NSApp.terminate(nil)
     }
 
     func cancelInstall() {
@@ -105,6 +112,7 @@ final class AppUpdateCenter: ObservableObject {
     func startIfNeeded(now: Date = .now) async {
         guard !didStartAutomatic else { return }
         didStartAutomatic = true
+        AppUpdateInstaller.removeLeftovers()
         guard checksOnLaunch, repository != nil else { return }
         if let last = defaults.object(forKey: lastAttemptKey) as? Date,
            (0 ..< 86400).contains(now.timeIntervalSince(last))

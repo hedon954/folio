@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.0.5] - 2026-12-04
+
+- Fix in-app updates stalling on "Quitting the app to install the update…" after downloading a release DMG: flush open canvases before launching a process-group-detached relaunch helper (`~/Library/Logs/Folio/update.log`), order out attached sheets before terminating with a 2-second safe exit fallback, prevent quit deadlocks when the main window has not appeared, wait cleanly for Launch Services (`sleep 0.4` + TERM/KILL escalation), clear `com.apple.quarantine`, and clean up stale update staging folders on launch.
+- Compatibility and distribution: requires macOS 15.0 or later (Universal 2 binary for Apple Silicon and Intel), remains fully offline for drawing, fonts, export, and thumbnails, and is ad hoc signed (not notarized).
+- Migration: existing `.excalidraw` files and workspaces open unchanged; users installing from v0.0.3/v0.0.4 can install v0.0.5 directly or from the GitHub Releases page, and subsequent updates from v0.0.5 onward use the detached swap helper.
+- Privacy: Folio does not call the network for drawing; update swap diagnostics are stored locally in `~/Library/Logs/Folio/update.log`.
+- Known limitations: Gatekeeper warns because the build is ad hoc signed and not notarized; updates initiated while a drawing has an unresolved disk conflict cancel safely so unsaved edits are preserved.
+
 ## [0.0.4] - 2026-12-04
 
 - Redesign the main and standalone canvas windows for macOS 26 Liquid Glass: the Excalidraw canvas runs edge-to-edge beneath a single unified glass toolbar that integrates Excalidraw's drawing tools (with `1`–`0` shortcut badges and synchronized keyboard state), working Library inspector toggle, auto-collapsing compact search button, export, and more actions.

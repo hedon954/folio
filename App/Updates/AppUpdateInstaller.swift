@@ -92,18 +92,62 @@ enum AppUpdateInstaller {
         }
     }
 
-    static func scheduleRelaunch(stage: URL, target: URL) throws -> Process {
+    static func scheduleRelaunch(stage: URL, target: URL) throws {
         guard let script = Bundle.main.url(forResource: "relaunch-update", withExtension: "sh") else { throw InstallFailure.replace }
         let helper = stage.appending(component: "relaunch.sh")
         try FileManager.default.copyItem(at: script, to: helper)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: helper.path)
+        let log = prepareLog(for: target)
+        // Detach the updater from this app's process lifetime so quitting does not terminate the swap helper.
+        let command = """
+        /usr/bin/nohup /bin/bash "$1" "$2" "$3" "$4" >> "$5" 2>&1 </dev/null &
+        """
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/nohup")
-        process.arguments = ["/bin/bash", helper.path, String(getpid()), target.path, stage.path]
+        process.executableURL = URL(fileURLWithPath: "/bin/bash")
+        process.arguments = ["-c", command, "--", helper.path, String(getpid()), target.path, stage.path, log.path]
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
-        try process.run()
-        return process
+        do {
+            try process.run()
+            process.waitUntilExit()
+        } catch {
+            throw InstallFailure.replace
+        }
+        guard process.terminationStatus == 0 else { throw InstallFailure.replace }
+    }
+
+    static func prepareLog(for target: URL) -> URL {
+        let appName = target.deletingPathExtension().lastPathComponent
+        let folderName = appName.isEmpty ? "App" : appName
+        let base = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+        let directory = base.appending(component: "Logs").appending(component: folderName)
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let log = directory.appending(component: "update.log")
+        if !FileManager.default.fileExists(atPath: log.path) {
+            FileManager.default.createFile(atPath: log.path, contents: nil)
+        }
+        return log
+    }
+
+    static func removeLeftovers(near target: URL = Bundle.main.bundleURL) {
+        let manager = FileManager.default
+        let parent = target.deletingLastPathComponent()
+        guard let entries = try? manager.contentsOfDirectory(
+            at: parent,
+            includingPropertiesForKeys: [.creationDateKey],
+            options: []
+        ) else { return }
+        let cutoff = Date().addingTimeInterval(-600)
+        for entry in entries where entry.lastPathComponent.hasPrefix(".app-update-") {
+            let created = (try? entry.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantFuture
+            guard created < cutoff else { continue }
+            let volume = entry.appending(component: "volume")
+            if (try? volume.resourceValues(forKeys: [.isVolumeKey]).isVolume) != true {
+                try? manager.removeItem(at: entry)
+            }
+        }
     }
 
     private static func command(_ path: String, _ arguments: [String]) throws {
