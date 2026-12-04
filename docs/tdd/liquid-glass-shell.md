@@ -10,6 +10,12 @@
 
 The file-truth engine, atomic save, conflict handling, reference catalog, and scene recovery from earlier versions remain unchanged. This design restructures the window shell and the native-to-Excalidraw chrome bridge across six boundaries.
 
+![Folio v0.0.4 Liquid Glass shell and offline canvas architecture](../assets/imgs/v0.0.4-architecture.png)
+
+*Editable diagram source: [folio-liquid-glass-architecture.excalidraw](../assets/diagrams/folio-liquid-glass-architecture.excalidraw).*
+
+![Folio v0.0.4 live Liquid Glass workspace shell](../assets/imgs/v0.0.4-workspace.png)
+
 **Native top toolbar drawing dock (`App/UI/CanvasToolDock.swift`).** Both `MainSplitView` and `StandaloneCanvas` (`App/Application/FolioMain.swift`) host `CanvasToolDock` in `ToolbarItem(placement: .principal)` when a document is active. The dock renders a `36pt`-tall macOS 26 Liquid Glass capsule (`glassEffect(.regular, in: .capsule)` with a system material fallback on macOS 15) containing `34×32` tool tiles with `13pt` `.light` glyphs matching Excalidraw's visual density: tool lock (`Q`), hand, selection (`1`), rectangle (`2`), diamond (`3`), ellipse (`4`), arrow (`5`), line (`6`), freedraw (`7`), text (`8`, serif `A`), image (`9`), eraser (`0`), and a More Tools menu whose template `NSImage` (`ExcalidrawShapesIcon`) draws Excalidraw's triangle/circle/square glyph and opens Frame, Laser Pointer, Toggle Grid, Find on Canvas, and Clear Canvas.
 
 **Tool state and native file-picker bridge (`App/Engines/Excalidraw/ExcalidrawRuntime.swift`, `App/Session/DocumentSession.swift`).** `DocumentSession` exposes `@Published` `activeTool`, `toolLocked`, and `libraryOpen` along with `selectTool`, `toggleToolLock`, `toggleLibrary`, `setAppearance`, and `setTopInset`. `ExcalidrawRuntime` decodes inbound `CanvasInbound.toolState(tool:locked:libraryOpen:)` messages from the web bundle so keyboard shortcuts pressed inside the canvas update the native dock immediately, and implements `WKUIDelegate.webView(_:runOpenPanelWith:initiatedByFrame:completionHandler:)` with an `NSOpenPanel` so selecting Excalidraw's Image tool inserts local image files natively.

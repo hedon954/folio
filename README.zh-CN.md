@@ -6,6 +6,8 @@ Folio 是一个完全离线的 macOS 应用，用来浏览和编辑本机的 [Ex
 
 Folio 支持 macOS 15 及以上。绘图、字体、导出和缩略图都不访问网络。
 
+![Folio Liquid Glass 工作区、原生顶部绘图工具栏与全高画布](docs/assets/imgs/v0.0.4-workspace.png)
+
 ## 能做什么
 
 - 在原生三栏 Liquid Glass 窗口（macOS 15 上自动回退系统材质）里浏览文件夹，按文件名和画布文字搜索，通过侧栏右键快速切换或管理工作区根目录，并在当前视图、新标签页或独立窗口中打开画布。

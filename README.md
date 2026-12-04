@@ -6,6 +6,8 @@ Folio is a native macOS app for browsing and editing local [Excalidraw](https://
 
 Folio runs on macOS 15 or later. Drawing, fonts, export, and thumbnails do not use the network.
 
+![Folio Liquid Glass workspace with native top toolbar drawing dock and full-height canvas](docs/assets/imgs/v0.0.4-workspace.png)
+
 ## What you can do
 
 - Browse folders in a native three-column Liquid Glass window (with system material fallback on macOS 15), search file names and canvas text, switch or manage workspace folders from the sidebar context menu, and open a drawing in the current view, a new tab, or a separate window.
