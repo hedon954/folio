@@ -18,20 +18,15 @@ struct CanvasBrowser: View {
     }
 
     var body: some View {
-        Group {
-            if workspace.selectedFolder == nil, !searching {
-                emptyState("No Folder Selected", symbol: "folder")
-            } else if files.isEmpty {
-                emptyState(
-                    LocalizedStringKey(searching ? "No Matching Excalidraw Files" : "No Excalidraw Files"),
-                    symbol: searching ? "magnifyingglass" : "scribble.variable"
-                )
-            } else {
-                ScrollView {
-                    notes
+        ScrollViewReader { proxy in
+            fileList
+                .onAppear { scrollRenamingFile(into: proxy) }
+                .onChange(of: environment.renaming) { _, _ in
+                    scrollRenamingFile(into: proxy)
                 }
-                .softScrollEdges()
-            }
+                .onChange(of: files.map(\.id)) { _, _ in
+                    scrollRenamingFile(into: proxy)
+                }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -57,6 +52,32 @@ struct CanvasBrowser: View {
                 onAddFolder: environment.addFolder,
                 onHideList: { environment.setListCollapsed(true) }
             )
+        }
+    }
+
+    @ViewBuilder
+    private var fileList: some View {
+        if workspace.selectedFolder == nil, !searching {
+            emptyState("No Folder Selected", symbol: "folder")
+        } else if files.isEmpty {
+            emptyState(
+                LocalizedStringKey(searching ? "No Matching Excalidraw Files" : "No Excalidraw Files"),
+                symbol: searching ? "magnifyingglass" : "scribble.variable"
+            )
+        } else {
+            ScrollView {
+                notes
+            }
+            .softScrollEdges()
+        }
+    }
+
+    private func scrollRenamingFile(into proxy: ScrollViewProxy) {
+        guard let renaming = environment.renaming else { return }
+        let path = FolderReveal.canonical(renaming).path
+        guard files.contains(where: { FolderReveal.canonical($0.url).path == path }) else { return }
+        DispatchQueue.main.async {
+            proxy.scrollTo(path, anchor: .center)
         }
     }
 
@@ -92,6 +113,7 @@ struct CanvasBrowser: View {
                     documents: documents,
                     thumbnails: thumbnails
                 )
+                .id(file.url.path)
             }
         }
         .padding(.top, 8)
@@ -312,7 +334,8 @@ private struct CanvasFileCardRow: View {
         if environment.isRenaming(file.url) {
             StemField(
                 text: $environment.renameText,
-                stemLength: file.name.count,
+                selectedRange: $environment.renameRange,
+                style: .card,
                 onCommit: { environment.commitRename() },
                 onCancel: { environment.cancelRename() }
             )

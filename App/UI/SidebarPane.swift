@@ -23,6 +23,10 @@ struct SidebarPane: View {
                 }
                 .onChange(of: workspace.roots) { _, _ in
                     scrollToSelected(proxy: proxy)
+                    scrollToRenaming(proxy: proxy)
+                }
+                .onChange(of: environment.renaming) { _, _ in
+                    scrollToRenaming(proxy: proxy)
                 }
         }
     }
@@ -94,16 +98,30 @@ struct SidebarPane: View {
 
     private func scrollToSelected(proxy: ScrollViewProxy) {
         guard let folder = workspace.selectedFolder else { return }
-        let target = FolderReveal.canonical(folder).path
+        scroll(FolderReveal.canonical(folder).path, proxy: proxy)
+    }
+
+    private func scrollToRenaming(proxy: ScrollViewProxy) {
+        guard let renaming = environment.renaming else { return }
+        scroll(FolderReveal.canonical(renaming).path, proxy: proxy)
+    }
+
+    private func scroll(_ path: String, proxy: ScrollViewProxy) {
         DispatchQueue.main.async {
-            proxy.scrollTo(target, anchor: .center)
+            proxy.scrollTo(path, anchor: .center)
         }
     }
 
     private var folderSelection: Binding<URL?> {
         Binding(
-            get: { workspace.selectedFolder },
+            get: {
+                guard let selected = workspace.selectedFolder else { return nil }
+                return environment.isRenaming(selected) ? nil : selected
+            },
             set: { next in
+                if next == nil, let selected = workspace.selectedFolder, environment.isRenaming(selected) {
+                    return
+                }
                 guard workspace.selectedFolder != next else { return }
                 DispatchQueue.main.async {
                     workspace.selectedFolder = next
@@ -160,23 +178,25 @@ struct FolderRow: View {
     var body: some View {
         Group {
             if environment.isRenaming(node.url) {
-                HStack(spacing: 7) {
-                    Image(systemName: "folder")
-                        .foregroundStyle(.tint)
+                Label {
                     StemField(
                         text: $environment.renameText,
-                        stemLength: node.name.count,
+                        selectedRange: $environment.renameRange,
+                        style: .sidebar,
                         onCommit: { environment.commitRename() },
                         onCancel: { environment.cancelRename() }
                     )
+                    .fixedSize(horizontal: true, vertical: false)
+                } icon: {
+                    Image(systemName: "folder")
                 }
             } else {
                 Label(node.name, systemImage: "folder")
                     .lineLimit(1)
                     .help(node.name)
-                    .badge(workspace.canvases(in: node.url).count)
             }
         }
+        .badge(workspace.canvases(in: node.url).count)
         .tag(node.url)
         .contextMenu { folderMenu(node.url) }
         .dropDestination(for: URL.self) { urls, _ in

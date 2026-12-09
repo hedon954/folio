@@ -1,36 +1,44 @@
-# Project documentation
+# 项目文档
 
-Start with the [product requirements](prd/README.md) for the behavior you are changing. Follow the header links to its [technical designs](tdd/README.md) and related [architecture decisions](adr/README.md). Summarize user-visible changes in the root [changelog](../CHANGELOG.md).
+改行为前，先看 [产品需求](prd/README.md)，再顺着文档头的链接看它的 [技术设计](tdd/README.md) 和相关 [架构决策](adr/README.md)。用户能看到的变化写在仓库根目录的 [更新说明](../CHANGELOG.md)。
 
-## What to update
+## 语言
 
-| Change | Documentation to maintain with the change |
+`docs/` 里的过程文档只写中文：产品需求、技术设计、架构决策、目录索引和本说明。每份只留一篇，不另存英文副本，也不在同一篇里再维护一份英文对照。代码、路径、命令和类型名保持原文。
+
+仓库根目录的 `README.md` 与 `README.zh-CN.md` 保持中英两份。界面本地化资源同样保持中英。更新窗口读到的是根目录 `CHANGELOG.md` 这一份发布正文，按原文展示。
+
+## 要更新什么
+
+| 变更 | 随这次变更一起维护的文档 |
 | --- | --- |
-| New or changed behavior or interaction rules | Describe the problem, scope, and observable acceptance criteria in the PRD. Cover implementation boundaries, failure paths, tests, and runtime checks in the TDD. Update existing designs when they still apply. |
-| Module refactor or fix for behavior that diverges from an existing requirement | Update the affected TDD and regression tests. Keep the existing PRD if the requirements still hold. Mechanical edits require no new document. |
-| New long-term constraint, such as a storage format, permission, distribution trust decision, or dependency | Record the context, alternatives, choice, costs, and verification in an ADR. Decisions and requirements can have many-to-many relationships. |
-| Significant incident or migration | Record the trigger, impact, recovery steps, and regression evidence in the relevant TDD. Create a separate retrospective in `docs/bugs/` when warranted and link it back. |
+| 新的或改变了的行为、交互规则 | 在 PRD 里写问题、范围和可以观察的验收标准。在 TDD 里写实现边界、失败路径、测试和运行时检查。旧设计仍然适用时，直接改那一份。 |
+| 模块重构，或实现偏离了既有需求 | 更新受影响的 TDD 和回归测试。需求本身仍然成立时，保留原来的 PRD。纯机械修改不必新写文档。 |
+| 新的长期约束，例如存储格式、权限、分发信任或依赖 | 在 ADR 里记录背景、备选方案、选择、代价和验证方式。决策和需求可以多对多。 |
+| 重大故障或迁移 | 在相关 TDD 里记录触发条件、影响、恢复步骤和回归证据。需要单独复盘时，在 `docs/bugs/` 写一份并链回去。 |
 
-## Numbering, acceptance, and revision
+## 编号、接受与修订
 
-Use `prd/NNN-topic.md` for PRDs, `adr/NNNN-topic.md` for ADRs, and `tdd/topic.md` for TDDs. Keep numbering continuous across releases. Check indexes, archives, and drafts on the current branch before assigning a number. List each active document's version, status, and scope in its directory's README.
+PRD 用 `prd/NNN-topic.md`，ADR 用 `adr/NNNN-topic.md`，TDD 用 `tdd/topic.md`。编号跨版本连续。分配编号前先看当前分支上的索引、归档和草稿。每个在用文档的版本、状态和范围写在所在目录的 README 里。
 
-Use Markdown bullets for `Status`, `Version`, and applicable relationships in the document header. Resolve links relative to that document. Use `unreleased` or the marketing version. Revise proposals as feedback arrives. When accepting a proposal, include runnable or observable acceptance criteria. An accepted PRD links to its TDD under `Technical design`, and the TDD links back under `Requirements`. Either may cover multiple documents. An independent engineering design may cite an ADR directly.
+文档头用 Markdown 列表，字段用中文，链接相对该文档解析。版本写营销版本号；还没发布的写目标版本或「未发布」。提案随反馈修订。接受提案时写上可以执行或可以观察的验收标准。已接受的 PRD 在「技术设计」链到 TDD，TDD 在「需求」链回来。一份文档可以覆盖多份。独立的工程设计可以直接引用 ADR。
 
-- A revision links to its predecessor with `Revises`. The predecessor links back with `Revised by`. A new ADR uses `Supersedes` or `Partially supersedes`, and the old ADR uses `Superseded by`. Each field can link to multiple files.
-- For partial supersession, identify the affected clauses and retain the constraints that still apply. For full supersession, set the old document's status to `Superseded` and update the index. Record why a proposal was `Rejected` when useful. Abandoned, uncommitted drafts can be removed.
-- A PRD's `Related decisions` field and an ADR's `Based on` field can link to each other. An ADR can link to a TDD with `Implemented by`, and the TDD links back with `Based on`. Ordinary links in document bodies are references.
+- 修订用「修订自」指向前一份，前一份用「后续修订」指回来。新的 ADR 用「本文部分替代的决策」标明部分或全部替代，旧 ADR 用「替代本文的决策」指回来。每个字段都可以链到多份文件。
+- 部分替代时写明受影响的条款，仍然有效的约束留在原文档。完全替代时把旧文档的状态改为「已替代」，并更新索引。提案被拒绝时可以把原因记下，状态写「已拒绝」。没提交的废弃草稿可以直接删掉。
+- PRD 的「相关决策」和 ADR 的「依据」可以互相链接。ADR 用「由以下设计实现」指向 TDD，TDD 用「依据」指回。正文里的普通链接只是参考。
 
-## Long-term maintenance and archiving
+PRD 常用字段：状态、版本、日期、修订自、后续修订、依据、技术设计、相关决策。TDD 常用字段：状态、版本、需求、修订自、后续修订、依据。ADR 常用字段：状态、版本、日期、本文部分替代的决策、替代本文的决策、依据、由以下设计实现。状态使用「待评审」「已接受」「已替代」「已拒绝」。
 
-Read the current PRD and ADR baselines first, followed by documents for the three most recent released marketing versions and `unreleased` work. Use the newest-first order of the changelog. One version may contain several requirements and decisions, or only bug fixes.
+## 长期维护与归档
 
-Starting with the fourth release, review each PRD or ADR that leaves the active window. Fold still-valid requirements, decisions, rationale, and acceptance boundaries into the directory's `baseline.md`. Record `Status: Accepted` and `Version: Through X.Y.Z` in its header. Link the original records by number in the body. Use `git mv` to preserve the originals under `docs/archive/<version>/<original-directory>/`. Redirect active relationships to the baseline, restore reciprocal links, and update the indexes. Retired rules stay in the archive.
+先读当前的 PRD 和 ADR 基线，再读最近三个已发布营销版本以及「未发布」中的文档。顺序跟更新说明一样，新的在前。一个版本里可以有多份需求或决策，也可以只有缺陷修复。
 
-Keep a TDD active while its implementation needs maintenance, troubleshooting, or verification. When retiring that implementation, archive the TDD and update its linked documents. At release, replace `unreleased` with the shipped marketing version in the documents and index entries for delivered work. Leave deferred items under `unreleased`. For maintenance branches, use that branch's tags, changelog, and indexes.
+从第四个发布版本起，复查离开这个窗口的每份 PRD 或 ADR。把仍然有效的需求、决策、理由和验收边界折进该目录的 `baseline.md`。基线头里写 `状态：已接受` 和 `版本：至 X.Y.Z`。正文按编号链到原始记录。用 `git mv` 把原文留在 `docs/archive/<version>/<original-directory>/`。把仍然有效的关系改指到基线，恢复双向链接，并更新索引。退役的规则留在归档里。
 
-## Release notes
+TDD 在它描述的实现还需要维护、排查或验证时保持在用。这套实现退役时，归档 TDD 并更新它链接的文档。发布时，把已经交付的文档和索引条目里的「未发布」换成实际发出的营销版本。推迟的条目继续留在「未发布」。维护分支使用该分支自己的 tag、更新说明和索引。
 
-During development, add user-visible changes to `## [Unreleased]` in `CHANGELOG.md`. Before releasing, review the work delivered since the previous tag. Move the relevant entries to `## [X.Y.Z] - YYYY-MM-DD` in newest-first order. Write in English about what users can do and what was fixed. Include compatibility, migration, privacy, and known limitations when relevant. Link each concrete change to its commit or merged pull request.
+## 发布说明
 
-Maintain the release candidate's marketing version and build number in `Config/App.xcconfig`. Increment the build number and match the marketing version to the tag. Preview the output of `make release-notes RELEASE_TAG=vX.Y.Z`. GitHub publishes that Markdown as the release body, which the app reads for its update window.
+开发期间把用户可见的变化写进 `CHANGELOG.md` 的 `## [Unreleased]`。发布前复查上一个 tag 以来交付的内容，按从新到旧移到 `## [X.Y.Z] - YYYY-MM-DD`。写用户能做什么、修了什么。需要时写上兼容性、迁移、隐私和已知限制。每条具体变化链到对应的提交或已合并的 pull request。
+
+在 `Config/App.xcconfig` 里维护候选版本的营销版本和构建号。构建号递增，营销版本与 tag 一致。用 `make release-notes RELEASE_TAG=vX.Y.Z` 预览。GitHub 把这段 Markdown 作为 Release 正文发布，应用的更新窗口读取同一份正文。

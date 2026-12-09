@@ -5,7 +5,7 @@ description: Compare architecture options that affect long-term maintenance, rec
 
 Find the relevant requirements and accepted ADRs. Identify the constraint driving the decision and compare maintenance, migration, and compatibility costs. For platform dependencies, verify the project's supported OS versions and architectures. During a discussion, present trade-offs and keep unresolved questions open.
 
-Follow the project's numbering convention when recording a decision. New projects can start in `docs/adr/`. Use the [Chinese ADR outline](references/adr.zh-CN.md) for a Chinese document and the [English ADR outline](references/adr.md) for an English one. Follow the user's requested document language. If they leave it open, keep the language of an existing ADR or match their request when starting a new one.
+Follow the project's numbering convention when recording a decision. New projects can start in `docs/adr/`. Write the ADR in Chinese, using the [Chinese ADR outline](references/adr.zh-CN.md). Process documents under `docs/` do not have an English copy.
 
 Include verification commands or experiment results and identify assumptions that still need testing. Link a replacement decision to its predecessor in both directions.
 

@@ -67,6 +67,33 @@ struct CanvasFile: Identifiable, Hashable, Sendable {
     let modified: Date?
 }
 
+enum CanvasOrder {
+    static func byRecency(_ files: [CanvasFile]) -> [CanvasFile] {
+        files.sorted { lhs, rhs in
+            switch (lhs.modified, rhs.modified) {
+            case let (left?, right?) where left != right:
+                left > right
+            case (.some, nil):
+                true
+            case (nil, .some):
+                false
+            default:
+                lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+            }
+        }
+    }
+}
+
+enum RenameStem {
+    static func range(in fileName: String, pathExtension: String) -> NSRange {
+        let name = fileName as NSString
+        let stem: NSString = pathExtension.lowercased() == "excalidraw"
+            ? name.deletingPathExtension as NSString
+            : name
+        return NSRange(location: 0, length: min(stem.length, name.length))
+    }
+}
+
 enum WorkspaceScanner {
     struct Snapshot: Sendable {
         let trees: [FolderNode]
@@ -84,11 +111,15 @@ enum WorkspaceScanner {
     }
 
     static func canvases(in directory: URL) -> [CanvasFile] {
-        entries(in: directory).compactMap { url, values in
+        let listed = entries(in: directory).compactMap { url, values -> CanvasFile? in
             guard isCanvas(url, values: values) else { return nil }
-            return CanvasFile(url: url, name: url.deletingPathExtension().lastPathComponent, modified: values.contentModificationDate)
+            return CanvasFile(
+                url: url,
+                name: url.deletingPathExtension().lastPathComponent,
+                modified: values.contentModificationDate
+            )
         }
-        .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        return CanvasOrder.byRecency(listed)
     }
 
     static func canvasFiles(under roots: [URL]) -> [URL] {
@@ -121,7 +152,7 @@ enum WorkspaceScanner {
             }
         }
         folders.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-        canvases.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        canvases = CanvasOrder.byRecency(canvases)
         canvasesByFolder[directory.standardizedFileURL.path] = canvases
         return FolderNode(url: directory, name: directory.lastPathComponent, children: folders)
     }

@@ -16,13 +16,14 @@ final class AppEnvironment: ObservableObject {
     private var searchTask: Task<Void, Never>?
     private var started = false
     private var pendingOpens: [URL] = []
-    private var pendingOpenAfterRename: URL?
+    var pendingOpenAfterRename: URL?
 
     @Published var searchVisible = false
     @Published var searchQuery = ""
     @Published var searchHits: [SearchHit] = []
     @Published var renaming: URL?
     @Published var renameText = ""
+    @Published var renameRange = NSRange()
     @Published var exportTarget: FileIdentity?
     @Published var alertMessage: String?
     @Published private(set) var references = ExcalidrawReferences.Catalog.empty
@@ -194,12 +195,14 @@ final class AppEnvironment: ObservableObject {
     }
 
     func beginRename(_ url: URL) {
-        renaming = url.standardizedFileURL
-        renameText = url.lastPathComponent
+        let canonical = FolderReveal.canonical(url)
+        renaming = canonical
+        renameText = canonical.lastPathComponent
+        renameRange = RenameStem.range(in: renameText, pathExtension: canonical.pathExtension)
     }
 
     func isRenaming(_ url: URL) -> Bool {
-        renaming?.path == url.standardizedFileURL.path
+        renaming.map(FolderReveal.canonical)?.path == FolderReveal.canonical(url).path
     }
 
     func cancelRename() {
@@ -242,19 +245,6 @@ final class AppEnvironment: ObservableObject {
     func activeSession() -> DocumentSession? {
         guard let identity = documents.activeMainTab ?? documents.standalone.last else { return nil }
         return documents.session(identity)
-    }
-
-    private func create(in folder: URL, canvas: Bool) async {
-        do {
-            let url = try await (canvas ? workspace.createCanvas(in: folder) : workspace.createFolder(in: folder))
-            let canonical = url.standardizedFileURL.resolvingSymlinksInPath()
-            if canvas {
-                pendingOpenAfterRename = canonical
-            }
-            beginRename(canonical)
-        } catch {
-            alertMessage = error.localizedDescription
-        }
     }
 
     private func restoreMainFileIfNeeded() {

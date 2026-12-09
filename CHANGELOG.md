@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.0.6] - 2026-12-09
+
+- List Excalidraw files in the current folder with the most recently modified file first. Files changed at the same time stay in name order, and a file with no modification date stays after the dated files.
+- Place the insertion point in a new Excalidraw file or folder name immediately, with the file stem selected and `.excalidraw` left outside the selection. Return or a click outside the name keeps the typed name, including a click on another file or folder. Escape keeps the name created on disk.
+- Show a folder rename as an inline text field that keeps its folder icon and file count.
+- Compatibility and distribution: requires macOS 15.0 or later (Universal 2 binary for Apple Silicon and Intel), remains fully offline for drawing, fonts, export, and thumbnails, and is ad hoc signed (not notarized).
+- Migration: existing `.excalidraw` files and workspaces open unchanged. List order is taken from each file's modification time and is not stored separately.
+- Privacy: Folio does not call the network for drawing. A rename that has not been committed stays in memory only.
+- Known limitations: Gatekeeper warns because the build is ad hoc signed and not notarized. Sidebar folders and search results stay in name order.
+
 ## [0.0.5] - 2026-12-04
 
 - Fix in-app updates stalling on "Quitting the app to install the update…" after downloading a release DMG: flush open canvases before launching a process-group-detached relaunch helper (`~/Library/Logs/Folio/update.log`), order out attached sheets before terminating with a 2-second safe exit fallback, prevent quit deadlocks when the main window has not appeared, wait cleanly for Launch Services (`sleep 0.4` + TERM/KILL escalation), clear `com.apple.quarantine`, and clean up stale update staging folders on launch.

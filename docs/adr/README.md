@@ -1,7 +1,7 @@
-# Architecture decision index
+# 架构决策索引
 
-Read the baseline first, then look up applicable accepted constraints by decision number. [Lifecycle rules](../README.md) · [English ADR outline](../../.agents/skills/record-decision/references/adr.md) · [Chinese ADR outline](../../.agents/skills/record-decision/references/adr.zh-CN.md)
+先读基线，再按编号查找已经接受的约束。[生命周期](../README.md) · [ADR 提纲](../../.agents/skills/record-decision/references/adr.zh-CN.md)
 
-| Version | ADR | Status and scope |
+| 版本 | ADR | 状态与范围 |
 | --- | --- | --- |
-| 0.0.4 | [0001](0001-macos-15-textual-release-notes.md) | Accepted. Folio matches the macOS template: macOS 15 and Textual release notes. |
+| 0.0.4 | [0001](0001-macos-15-textual-release-notes.md) | 已接受。Folio 与 macOS 模板对齐：macOS 15，并用 Textual 渲染更新说明。 |

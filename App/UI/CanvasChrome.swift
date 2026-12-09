@@ -133,68 +133,6 @@ struct WindowIdentifying: NSViewRepresentable {
     }
 }
 
-struct StemField: NSViewRepresentable {
-    @Binding var text: String
-    var stemLength: Int
-    var onCommit: () -> Void
-    var onCancel: () -> Void
-
-    func makeNSView(context: Context) -> NSTextField {
-        let field = NSTextField(string: text)
-        field.delegate = context.coordinator
-        field.isBordered = true
-        field.bezelStyle = .roundedBezel
-        field.font = .systemFont(ofSize: NSFont.systemFontSize)
-        DispatchQueue.main.async {
-            field.window?.makeFirstResponder(field)
-            field.currentEditor()?.selectedRange = NSRange(location: 0, length: min(stemLength, text.count))
-        }
-        return field
-    }
-
-    func updateNSView(_ nsView: NSTextField, context: Context) {}
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(self)
-    }
-
-    final class Coordinator: NSObject, NSTextFieldDelegate {
-        var parent: StemField
-        private var finished = false
-
-        init(_ parent: StemField) {
-            self.parent = parent
-        }
-
-        func controlTextDidChange(_ obj: Notification) {
-            guard let field = obj.object as? NSTextField else { return }
-            parent.text = field.stringValue
-        }
-
-        func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
-            if commandSelector == #selector(NSResponder.cancelOperation(_:)) {
-                guard !finished else { return true }
-                finished = true
-                parent.onCancel()
-                return true
-            }
-            if commandSelector == #selector(NSResponder.insertNewline(_:)) {
-                guard !finished else { return true }
-                finished = true
-                parent.onCommit()
-                return true
-            }
-            return false
-        }
-
-        func controlTextDidEndEditing(_ obj: Notification) {
-            guard !finished else { return }
-            finished = true
-            parent.onCommit()
-        }
-    }
-}
-
 struct WorkspaceSearchField: NSViewRepresentable {
     @Binding var text: String
     var placeholder: String

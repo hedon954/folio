@@ -1,11 +1,11 @@
 # Folio 产品需求基线（至 0.0.1）
 
-- Status: Accepted
-- Version: Through 0.0.1
-- Date: 2026-12-04
-- Revised by: [Folio v0.0.2](v0.0.2-2026-12-02.md), [PRD 003 — Liquid Glass 工作区壳层与原生画布工具栏](003-liquid-glass-canvas-shell.md)
-- Technical design: [v0.0.1 系统架构与详细技术方案](../tdd/v0.0.1-2026-12-01.md), [v0.0.3 画布加载与恢复](../tdd/v0.0.3-2026-12-03.md), [更新说明与下载路线](../tdd/update-delivery.md)
-- Related decisions: [ADR 0001 — 在 macOS 15 上用 Textual 渲染更新说明](../adr/0001-macos-15-textual-release-notes.md)
+- 状态：已接受
+- 版本：至 0.0.1
+- 日期：2026-12-04
+- 后续修订：[Folio v0.0.2](v0.0.2-2026-12-02.md), [PRD 003 — Liquid Glass 工作区壳层与原生画布工具栏](003-liquid-glass-canvas-shell.md)
+- 技术设计：[v0.0.1 系统架构与详细技术方案](../tdd/v0.0.1-2026-12-01.md), [v0.0.3 画布加载与恢复](../tdd/v0.0.3-2026-12-03.md), [更新说明与下载路线](../tdd/update-delivery.md)
+- 相关决策：[ADR 0001 — 在 macOS 15 上用 Textual 渲染更新说明](../adr/0001-macos-15-textual-release-notes.md)
 
 本基线整合了已归档的原始记录 [Folio v0.0.1](../archive/v0.0.1/prd/v0.0.1-2026-12-01.md) 中仍然有效的长期产品规则与验收边界。已被后续版本修订的条款已在下文注明并指向对应记录。
 
