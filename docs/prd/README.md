@@ -4,7 +4,7 @@
 
 | 版本 | PRD | 状态与范围 |
 | --- | --- | --- |
-| 至 0.0.1 | [baseline.md](baseline.md) | 已接受。离线 Excalidraw 工作区、编辑、文件即真相的同步，以及写作导出（归档于 [v0.0.1](../archive/v0.0.1/prd/v0.0.1-2026-12-01.md)）。 |
+| 至 0.0.4 | [baseline.md](baseline.md) | 已接受。离线 Excalidraw 工作区、编辑、文件即真相的同步、写作导出、工作区与引用，以及 Liquid Glass 壳层。原文归档于 [v0.0.1](../archive/v0.0.1/prd/v0.0.1-2026-12-01.md)、[v0.0.2](../archive/v0.0.2/prd/v0.0.2-2026-12-02.md)、[PRD 003](../archive/v0.0.4/prd/003-liquid-glass-canvas-shell.md)。 |
+| 未发布 | [006-style-panel-collapse.md](006-style-panel-collapse.md) | 待评审。画布左侧样式面板收起到左边界。0.0.7 未交付。 |
+| 0.0.7 | [005-drag-move-and-style-panel.md](005-drag-move-and-style-panel.md) | 已接受。侧栏与文件列表的拖拽移动。 |
 | 0.0.6 | [004-file-list-order-and-rename.md](004-file-list-order-and-rename.md) | 已接受。文件列表按修改时间排列，新建后焦点进入重命名，侧栏文件夹重命名显示为输入框。点击名称以外会保存。 |
-| 0.0.4 | [003-liquid-glass-canvas-shell.md](003-liquid-glass-canvas-shell.md) | 已接受。Liquid Glass 工作区壳层、原生顶部绘图工具栏、全高画布、工作区切换和统一的右键菜单。 |
-| 0.0.2 | [v0.0.2-2026-12-02.md](v0.0.2-2026-12-02.md) | 已接受。工作区壳层与文件引用。 |

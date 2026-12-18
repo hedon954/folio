@@ -112,32 +112,44 @@ final class DocumentCoordinator: ObservableObject, WorkspaceFileGuard {
         }
     }
 
-    func prepareFileOperation(affecting url: URL) async {
+    func prepareFileOperation(affecting url: URL) async -> Bool {
         let target = canonicalPath(url)
-        for session in sessions.values where canonicalPath(session.url).hasPrefix(target) {
-            _ = await session.flushForClose()
+        for session in sessions.values {
+            let path = canonicalPath(session.url)
+            guard path == target || path.hasPrefix(target + "/") else { continue }
+            if await session.flushForClose() == false {
+                return false
+            }
         }
+        return true
     }
 
     func noteMoved(from: URL, to: URL) {
         let source = canonicalPath(from)
-        let destination = to.standardizedFileURL.resolvingSymlinksInPath()
-        if let session = sessions.values.first(where: { canonicalPath($0.url) == source }) {
-            let old = session.identity
-            session.relocate(to: destination)
-            if let newIdentity = try? FileIdentity.resolve(url: destination), newIdentity != old {
-                sessions[old] = nil
-                session.identity = newIdentity
-                sessions[newIdentity] = session
-                mainTabs = mainTabs.map { $0 == old ? newIdentity : $0 }
-                standalone = standalone.map { $0 == old ? newIdentity : $0 }
-                if activeMainTab == old {
-                    activeMainTab = newIdentity
-                }
-            }
+        let moving = sessions.values.filter { session in
+            let path = canonicalPath(session.url)
+            return path == source || path.hasPrefix(source + "/")
         }
-        onFileMoved(from, destination)
+        for session in moving {
+            let destination = ExcalidrawReferences.relocated(session.url, from: from, to: to)
+            adoptRelocation(session, to: destination)
+        }
+        onFileMoved(from, to.standardizedFileURL.resolvingSymlinksInPath())
         onActiveFileChange(activeMainTab.flatMap { sessions[$0]?.url })
+    }
+
+    private func adoptRelocation(_ session: DocumentSession, to destination: URL) {
+        let old = session.identity
+        session.relocate(to: destination)
+        guard let newIdentity = try? FileIdentity.resolve(url: destination), newIdentity != old else { return }
+        sessions[old] = nil
+        session.identity = newIdentity
+        sessions[newIdentity] = session
+        mainTabs = mainTabs.map { $0 == old ? newIdentity : $0 }
+        standalone = standalone.map { $0 == old ? newIdentity : $0 }
+        if activeMainTab == old {
+            activeMainTab = newIdentity
+        }
     }
 
     func session(at url: URL) -> DocumentSession? {

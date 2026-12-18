@@ -3,11 +3,12 @@
 - 状态：已接受
 - 版本：0.0.4
 - 日期：2026-12-04
-- 修订自：[产品需求基线（至 0.0.1）](baseline.md)、[Folio v0.0.2](v0.0.2-2026-12-02.md)（顶部工具栏与绘图工具栏位置、侧栏顶部添加按钮与工作区切换、底部文件信息展示形态、三栏右键菜单样式）
+- 修订自：[产品需求基线（至 0.0.4）](../../../prd/baseline.md)、[Folio v0.0.2](../../v0.0.2/prd/v0.0.2-2026-12-02.md)（顶部工具栏与绘图工具栏位置、侧栏顶部添加按钮与工作区切换、底部文件信息展示形态、三栏右键菜单样式）
 - 后续修订：无
 - 依据：无
-- 技术设计：[Liquid Glass 壳层与原生工具栏桥接](../tdd/liquid-glass-shell.md)
+- 技术设计：[Liquid Glass 壳层与原生工具栏桥接](../../../tdd/liquid-glass-shell.md)
 - 相关决策：[ADR 0001 — 在 macOS 15 上用 Textual 渲染更新说明](../adr/0001-macos-15-textual-release-notes.md)
+- 归档至：[产品需求基线（至 0.0.4）](../../../prd/baseline.md)
 
 ## 背景
 
@@ -19,15 +20,15 @@
 
 ### 主工作区、原生顶部绘图 Dock 与底部基线
 
-![Folio v0.0.4 主工作区：三栏 Liquid Glass、顶部绘图工具栏与底部居中状态胶囊](../assets/imgs/v0.0.4-workspace.png)
+![Folio v0.0.4 主工作区：三栏 Liquid Glass、顶部绘图工具栏与底部居中状态胶囊](../../../assets/imgs/v0.0.4-workspace.png)
 
 ### 属性检视器、浮动素材库与系统强调色同步
 
-![左侧属性检视器与右侧浮动玻璃态素材库，控件与滑块同步 macOS 系统强调色](../assets/imgs/v0.0.4-inspectors.png)
+![左侧属性检视器与右侧浮动玻璃态素材库，控件与滑块同步 macOS 系统强调色](../../../assets/imgs/v0.0.4-inspectors.png)
 
 ### 统一风格右键菜单
 
-![画布空白处 Liquid Glass 风格右键菜单与分组快捷键提示](../assets/imgs/v0.0.4-context-menu.png)
+![画布空白处 Liquid Glass 风格右键菜单与分组快捷键提示](../../../assets/imgs/v0.0.4-context-menu.png)
 
 ## 用户能做什么
 

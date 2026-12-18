@@ -5,7 +5,7 @@
 - 日期：2026-12-09
 - 修订自：无
 - 后续修订：无
-- 依据：[产品需求基线（至 0.0.1）](baseline.md)、[Folio v0.0.2](v0.0.2-2026-12-02.md)（文件列表、新建、重命名与搜索的既有规则）
+- 依据：[产品需求基线（至 0.0.4）](baseline.md)（文件列表、新建、重命名与搜索的既有规则）
 - 技术设计：[文件列表顺序与就地重命名](../tdd/file-list-order-and-rename.md)
 - 相关决策：无
 
@@ -80,7 +80,7 @@
 
 - 侧栏文件夹按名称的本地化自然顺序排列。
 - 搜索结果按标题的本地化自然顺序排列。
-- 引用列表仍按 [v0.0.2](v0.0.2-2026-12-02.md) 的规则排列：「引用了」按添加顺序，「被引用」按文件名。
+- 引用列表仍按 [产品需求基线](baseline.md) 的规则排列：「引用了」按添加顺序，「被引用」按文件名。
 
 ## 数据与隐私
 
@@ -92,7 +92,7 @@
 ## 本次不包含的功能
 
 - [Issue 7](https://github.com/hedon954/folio/issues/7) 的性能测量、性能基线和按需 benchmark。
-- [Issue 11](https://github.com/hedon954/folio/issues/11) 的更新说明 Markdown、代理与直连下载，以及退出后替换应用包。Folio 已在 0.0.4 / 0.0.5 交付，见 [ADR 0001](../adr/0001-macos-15-textual-release-notes.md) 和 [更新说明与下载路线](../tdd/update-delivery.md)。Hedonary 模板 `main`（`579b458`，由 hedonary `4fa59aa` 固定）已有同一套实现，本次不再改 Hedonary。
+- [Issue 11](https://github.com/hedon954/folio/issues/11) 的更新说明 Markdown、代理与直连下载，以及退出后替换应用包。Folio 已在 0.0.4 / 0.0.5 交付，见 [架构决策基线](../adr/baseline.md) 和 [更新说明与下载路线](../tdd/update-delivery.md)。Hedonary 模板 `main`（`579b458`，由 hedonary `4fa59aa` 固定）已有同一套实现，本次不再改 Hedonary。
 - 侧栏文件夹改按修改时间排列，或为文件列表增加排序切换、分组和手动排序。
 - 搜索结果改按修改时间排列。
 - 重命名时裁剪首尾空白、改写名称校验，或改变引用在重命名后的更新方式。

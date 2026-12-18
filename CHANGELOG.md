@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.0.7] - 2026-12-18
+
+- Drag an Excalidraw file onto a sidebar folder, or drag a folder onto another folder. The item moves on disk, open drawings follow the new path, and a name collision leaves both items in place and shows an error.
+- Drag a nested file or folder onto empty sidebar space to place it in the only workspace root. With more than one root, drop it on that root's group.
+- While dragging, Folio lifts the file card or the sidebar row from the pointer, highlights a valid folder with the system drop target, opens a collapsed folder when the pointer rests on it, and slides the item back when the drop is cancelled or not allowed.
+- Replace a local Folio that does not finish quitting: the installer asks it to quit, then force-quits it so a copy stuck in an in-app update can be replaced. Drawings already saved on disk stay where they are.
+- Finish an in-app update when AppKit does not complete quitting: exit two seconds after the quit starts, instead of waiting inside that quit forever.
+- Compatibility and distribution: requires macOS 15.0 or later (Universal 2 binary for Apple Silicon and Intel), remains fully offline for drawing, fonts, export, and thumbnails, and is ad hoc signed (not notarized).
+- Migration: existing `.excalidraw` files and workspaces open unchanged. A drag moves the file or folder on disk. List order still follows modification time and is not stored as a custom order.
+- Privacy: Folio does not call the network for drawing. A move only changes local paths.
+- Known limitations: Gatekeeper warns because the build is ad hoc signed and not notarized. A drag moves one item, and the workspace root itself cannot be dragged. Dropping onto the file list does not reorder it. A move is refused while an affected open drawing has an unresolved disk conflict.
+
 ## [0.0.6] - 2026-12-09
 
 - List Excalidraw files in the current folder with the most recently modified file first. Files changed at the same time stay in name order, and a file with no modification date stays after the dated files.

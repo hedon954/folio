@@ -3,7 +3,7 @@ import Foundation
 
 @MainActor
 protocol WorkspaceFileGuard: AnyObject {
-    func prepareFileOperation(affecting url: URL) async
+    func prepareFileOperation(affecting url: URL) async -> Bool
     func noteMoved(from: URL, to: URL)
     func noteDeleted(_ url: URL)
 }
@@ -18,11 +18,13 @@ final class WorkspaceStore: ObservableObject {
         didSet { persistExpandedFolders() }
     }
 
+    @Published private(set) var pendingReveal: URL?
+
     @Published var selectedFolder: URL? {
         didSet {
             if let selectedFolder {
-                let canonical = FolderReveal.canonical(selectedFolder)
-                if canonical.path != selectedFolder.path {
+                let canonical = URL(fileURLWithPath: FolderReveal.canonical(selectedFolder).path, isDirectory: true)
+                if canonical != selectedFolder {
                     self.selectedFolder = canonical
                     return
                 }
@@ -174,7 +176,7 @@ final class WorkspaceStore: ObservableObject {
 
     func createCanvas(in folder: URL) async throws -> URL {
         try protect(folder, writingInside: true)
-        await fileGuard?.prepareFileOperation(affecting: folder)
+        _ = await fileGuard?.prepareFileOperation(affecting: folder)
         let url = try FileNameRules.uniqueCanvasURL(in: folder)
         try AtomicFileWriter.write(emptyCanvasData(), to: url)
         refresh()
@@ -191,7 +193,7 @@ final class WorkspaceStore: ObservableObject {
 
     func rename(_ url: URL, to proposed: String) async throws -> URL {
         try protect(url, writingInside: false)
-        await fileGuard?.prepareFileOperation(affecting: url)
+        _ = await fileGuard?.prepareFileOperation(affecting: url)
         let isCanvas = url.pathExtension.lowercased() == "excalidraw"
         let name = try isCanvas ? FileNameRules.canvasFileName(from: proposed) : proposed
         try FileNameRules.validate(name)
@@ -209,24 +211,30 @@ final class WorkspaceStore: ObservableObject {
 
     func move(_ url: URL, into folder: URL) async throws -> URL {
         try protect(url, writingInside: false)
-        try FileNameRules.rejectMove(of: url, into: folder)
-        await fileGuard?.prepareFileOperation(affecting: url)
-        let destination = folder.appendingPathComponent(url.lastPathComponent)
+        guard case let .move(destination) = try WorkspaceMove.plan(item: url, into: folder, occupied: PathStatus.occupied) else {
+            return url
+        }
+        guard await fileGuard?.prepareFileOperation(affecting: url) ?? true else {
+            throw FolioError.moveBlockedByConflict
+        }
         if PathStatus.occupied(destination) {
             throw FolioError.alreadyExists(destination.path)
         }
         try FileManager.default.moveItem(at: url, to: destination)
         fileGuard?.noteMoved(from: url, to: destination)
-        if selectedFolder?.path == url.path {
-            selectedFolder = destination
-        }
+        retargetAfterMove(from: url, to: destination)
+        applyImmediateCanvasMove(from: url, to: destination)
         refresh()
         return destination
     }
 
+    func clearPendingReveal() {
+        pendingReveal = nil
+    }
+
     func trash(_ url: URL) async throws {
         try protect(url, writingInside: false)
-        await fileGuard?.prepareFileOperation(affecting: url)
+        _ = await fileGuard?.prepareFileOperation(affecting: url)
         try FileManager.default.trashItem(at: url, resultingItemURL: nil)
         fileGuard?.noteDeleted(url)
         refresh()
@@ -286,5 +294,57 @@ final class WorkspaceStore: ObservableObject {
     private func persistExpandedFolders() {
         guard !suppressSelectionPersist else { return }
         defaults.set(expandedFolders.sorted(), forKey: expandedFoldersKey)
+    }
+}
+
+private extension WorkspaceStore {
+    func retargetAfterMove(from url: URL, to destination: URL) {
+        let source = FolderReveal.canonical(url)
+        let isDirectory = PathStatus.isDirectory(destination)
+        let target = URL(fileURLWithPath: FolderReveal.canonical(destination).path, isDirectory: isDirectory)
+        if let selectedFolder {
+            let next = ExcalidrawReferences.relocated(selectedFolder, from: source, to: target)
+            if next.path != selectedFolder.path {
+                self.selectedFolder = URL(fileURLWithPath: next.path, isDirectory: true)
+            }
+        }
+        let rewritten = Set(expandedFolders.map { path in
+            let folder = URL(fileURLWithPath: path, isDirectory: true)
+            return ExcalidrawReferences.relocated(folder, from: source, to: target).path
+        })
+        if rewritten != expandedFolders {
+            expandedFolders = rewritten
+        }
+        guard isDirectory else { return }
+        expandedFolders.formUnion(FolderReveal.ancestorPaths(of: target, under: rootURLs))
+        pendingReveal = target
+    }
+
+    func applyImmediateCanvasMove(from url: URL, to destination: URL) {
+        guard !PathStatus.isDirectory(destination) else { return }
+        let source = FolderReveal.canonical(url)
+        let target = FolderReveal.canonical(destination)
+        let sourceFolderKey = source.deletingLastPathComponent().path
+        let destinationFolderKey = target.deletingLastPathComponent().path
+        var movedFile: CanvasFile?
+        if var sourceList = canvasesByFolder[sourceFolderKey] {
+            let sourcePath = source.path
+            if let index = sourceList.firstIndex(where: { FolderReveal.canonical($0.url).path == sourcePath }) {
+                let existing = sourceList.remove(at: index)
+                movedFile = CanvasFile(url: target, name: existing.name, modified: existing.modified)
+                canvasesByFolder[sourceFolderKey] = sourceList
+            }
+        }
+        let values = try? target.resourceValues(forKeys: [.contentModificationDateKey])
+        let entry = movedFile ?? CanvasFile(
+            url: target,
+            name: target.deletingPathExtension().lastPathComponent,
+            modified: values?.contentModificationDate
+        )
+        let parent = target.deletingLastPathComponent()
+        var targetList = canvasesByFolder[destinationFolderKey] ?? WorkspaceScanner.canvases(in: parent)
+        targetList.removeAll { FolderReveal.canonical($0.url).path == target.path }
+        targetList.append(entry)
+        canvasesByFolder[destinationFolderKey] = CanvasOrder.byRecency(targetList)
     }
 }

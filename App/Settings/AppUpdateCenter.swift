@@ -57,11 +57,6 @@ final class AppUpdateCenter: ObservableObject {
                 isInstalling = true
                 showsSheet = false
                 requestReplacementQuit()
-                Task { @MainActor [weak self] in
-                    try? await Task.sleep(for: .seconds(2))
-                    guard self?.isInstalling == true else { return }
-                    exit(0)
-                }
             } catch {
                 installMessage = Task.isCancelled ? String(localized: "Update canceled.") : error.localizedDescription
             }
@@ -71,6 +66,12 @@ final class AppUpdateCenter: ObservableObject {
     private func requestReplacementQuit() {
         for window in NSApp.windows {
             window.attachedSheet?.orderOut(nil)
+        }
+        // terminate: blocks this main-queue turn until the app exits, so a
+        // MainActor fallback queued from here never starts. Arm the watchdog
+        // off the main queue first.
+        DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 2) {
+            exit(0)
         }
         NSApp.terminate(nil)
     }

@@ -6,14 +6,14 @@ struct MainSplitView: View {
     @ObservedObject var workspace: WorkspaceStore
     @ObservedObject var documents: DocumentCoordinator
     @ObservedObject var updates: AppUpdateCenter
-    let onOpenSettings: () -> Void
+    let onOpenSettings: @MainActor () -> Void
     let onShowUpdateSettings: () -> Void
     @Environment(\.openWindow) private var openWindow
 
     init(
         environment: AppEnvironment,
         updates: AppUpdateCenter,
-        onOpenSettings: @escaping () -> Void = {},
+        onOpenSettings: @escaping @MainActor () -> Void = {},
         onShowUpdateSettings: @escaping () -> Void = {}
     ) {
         self.environment = environment

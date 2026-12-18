@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 
 struct CanvasBrowser: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var expandedReferences: Set<String> = []
     @ObservedObject var environment: AppEnvironment
     @ObservedObject var workspace: WorkspaceStore
@@ -118,6 +119,7 @@ struct CanvasBrowser: View {
         }
         .padding(.top, 8)
         .padding(.bottom, 12)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: files.map(\.id))
     }
 
     private func toggleReferences(for path: String) {
@@ -197,7 +199,9 @@ struct CanvasBrowser: View {
 
 private struct CanvasFileCardRow: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHovered = false
+    @State private var isDragging = false
     let file: CanvasFile
     let selected: Bool
     let searching: Bool
@@ -233,6 +237,23 @@ private struct CanvasFileCardRow: View {
                         cardContent
                     }
                     .buttonStyle(.plain)
+                    .opacity(isDragging ? 0.45 : 1)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: isDragging)
+                    .overlay {
+                        FileCardDragSource(spec: FileCardDragSpec(
+                            url: file.url,
+                            title: file.name,
+                            subtitle: cardSubtitle,
+                            thumbnail: thumbnails.image(for: file.url),
+                            selected: selected,
+                            onOpen: { commandHeld in
+                                _ = documents.open(url: file.url, placement: commandHeld ? .newTab : .current)
+                            },
+                            onDragStateChange: { dragging in
+                                isDragging = dragging
+                            }
+                        ))
+                    }
                 }
             }
             if expanded {
@@ -244,7 +265,6 @@ private struct CanvasFileCardRow: View {
         .padding(.horizontal, 10)
         .onHover { isHovered = $0 }
         .contextMenu { fileMenu }
-        .onDrag { NSItemProvider(object: file.url as NSURL) }
         .onAppear { thumbnails.request(file.url) }
     }
 

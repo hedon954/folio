@@ -2,9 +2,9 @@
 
 - 状态：已接受
 - 版本：0.0.5
-- 需求：[产品需求基线（至 0.0.1）](../prd/baseline.md)
+- 需求：[产品需求基线（至 0.0.4）](../prd/baseline.md)
 - 修订自：无
-- 依据：[在 macOS 15 上用 Textual 渲染更新说明](../adr/0001-macos-15-textual-release-notes.md)
+- 依据：[架构决策基线（至 0.0.4）](../adr/baseline.md)
 
 ## 事故
 
@@ -22,7 +22,7 @@
 
 第一条路线是适用时的系统代理，所以可用的代理先于任何直连。直连只在代理尝试失败之后进行。
 
-启动替换助手之前，`AppUpdateCenter` 运行它的 `@MainActor` `prepareForQuit` 钩子（Folio 里是 `environment.documents.flushForQuit()`），让未保存的画布先落盘；未解决的冲突会在退出开始前取消更新。`AppUpdateInstaller.scheduleRelaunch` 随后用 `/bin/bash -c '/usr/bin/nohup /bin/bash "$1" "$2" "$3" "$4" >> "$5" 2>&1 </dev/null &'` 把 `relaunch-update.sh` 脱离出去（日志写到 `~/Library/Logs/<App>/update.log`），等启动用的 shell 以 `0` 退出，收起附着的表单，调用 `NSApp.terminate(nil)`。若 AppKit 两秒后仍未退出，则回退到 `exit(0)`。没有挂上主环境时，`FolioAppDelegate.applicationShouldTerminate` 返回 `.terminateNow`。`relaunch-update.sh` 最多等 120 秒（60 秒时 `SIGTERM`，90 秒时 `SIGKILL`），旧 PID 消失后再 `sleep 0.4`，让 Launch Services 放开正在退出的实例；然后核对目标 inode，原子替换应用包，失败时回滚，清除 `com.apple.quarantine`，用 `/usr/bin/open "$target"` 重新打开，并删除暂存目录。`AppUpdateInstaller.removeLeftovers` 在启动时清掉残留的 `.app-update-*` 目录。
+启动替换助手之前，`AppUpdateCenter` 运行它的 `@MainActor` `prepareForQuit` 钩子（Folio 里是 `environment.documents.flushForQuit()`），让未保存的画布先落盘；未解决的冲突会在退出开始前取消更新。`AppUpdateInstaller.scheduleRelaunch` 随后用 `/bin/bash -c '/usr/bin/nohup /bin/bash "$1" "$2" "$3" "$4" >> "$5" 2>&1 </dev/null &'` 把 `relaunch-update.sh` 脱离出去（日志写到 `~/Library/Logs/<App>/update.log`），等启动用的 shell 以 `0` 退出，收起附着的表单，调用 `NSApp.terminate(nil)`。`terminate:` 会停在当前这次主队列调用里，直到进程退出，因此两秒回退要先挂到后台队列上：到点仍未退出就 `exit(0)`。没有挂上主环境时，`FolioAppDelegate.applicationShouldTerminate` 返回 `.terminateNow`。`relaunch-update.sh` 最多等 120 秒（60 秒时 `SIGTERM`，90 秒时 `SIGKILL`），旧 PID 消失后再 `sleep 0.4`，让 Launch Services 放开正在退出的实例；然后核对目标 inode，原子替换应用包，失败时回滚，清除 `com.apple.quarantine`，用 `/usr/bin/open "$target"` 重新打开，并删除暂存目录。`AppUpdateInstaller.removeLeftovers` 在启动时清掉残留的 `.app-update-*` 目录。
 
 ## 失败与恢复
 
