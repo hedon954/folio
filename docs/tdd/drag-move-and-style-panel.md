@@ -9,7 +9,7 @@
 
 ## 实现边界
 
-拖拽不改画布格式、排序和素材库，沿用 `WorkspaceStore.move` 的落盘和引用改写。样式面板收起尚未实现，设计见 [样式面板收起](style-panel-collapse.md)。
+拖拽不改画布格式、排序和素材库，沿用 `WorkspaceStore.move` 的落盘和引用改写。样式面板收起见 [样式面板收起](style-panel-collapse.md)。
 
 ### 拖拽移动
 

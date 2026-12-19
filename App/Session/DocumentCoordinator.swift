@@ -33,6 +33,9 @@ final class DocumentCoordinator: ObservableObject, WorkspaceFileGuard {
         guard let pageBase else { return nil }
         let session = DocumentSession(identity: identity, url: url, hash: hash, libraryJSON: libraryJSON)
         session.onSaved = onDocumentSaved
+        session.onStylePanelCollapsed = { [weak self] collapsed in
+            self?.broadcastStylePanel(collapsed)
+        }
         session.open(pageBase: pageBase)
         sessions[identity] = session
         place(identity, placement: placement)
@@ -109,6 +112,12 @@ final class DocumentCoordinator: ObservableObject, WorkspaceFileGuard {
     func broadcastLibrary() {
         for session in sessions.values {
             session.syncLibrary()
+        }
+    }
+
+    func broadcastStylePanel(_ collapsed: Bool) {
+        for session in sessions.values {
+            session.setStylePanelCollapsed(collapsed)
         }
     }
 

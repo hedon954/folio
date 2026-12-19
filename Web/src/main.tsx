@@ -7,6 +7,7 @@ import { createRoot } from "react-dom/client"
 import { resolveExportElements } from "./exporter"
 import { excalidrawLanguage, excalidrawLinksTitle } from "./language"
 import { captureExtras, sameWatchedAppState, sceneFingerprint, serializeScene, usableFontFamily, type SceneAppState, type SceneElement } from "./scene"
+import { applyStylePanelCollapsed, installStylePanel, setStylePanelLanguage } from "./stylePanel"
 
 type BinaryFiles = Record<string, { id: string; dataURL: string; mimeType: string }>
 
@@ -31,6 +32,7 @@ type Inbound = {
   save?: boolean
   topInset?: number
   tool?: string
+  stylePanelCollapsed?: boolean
 }
 
 declare global {
@@ -79,6 +81,7 @@ class CanvasErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySta
 
 const root = document.getElementById("root")
 if (!root) throw new Error("Missing root")
+installStylePanel()
 createRoot(root).render(<CanvasApp />)
 
 function watchedState(appState: Record<string, unknown> | undefined): SceneAppState {
@@ -109,6 +112,10 @@ function CanvasApp() {
   const [theme, setTheme] = useState<"light" | "dark">("light")
   const [langCode, setLangCode] = useState(() => excalidrawLanguage(navigator.language))
 
+  useEffect(() => {
+    setStylePanelLanguage(langCode)
+  }, [langCode])
+
   const handleRenderError = useCallback((error: Error) => {
     if (timerRef.current) {
       window.clearTimeout(timerRef.current)
@@ -126,7 +133,11 @@ function CanvasApp() {
     switch (message.type) {
       case "load":
         if (message.language) setLangCode(excalidrawLanguage(message.language))
+        if (typeof message.stylePanelCollapsed === "boolean") applyStylePanelCollapsed(message.stylePanelCollapsed)
         loadScene(api, message)
+        break
+      case "setStylePanelCollapsed":
+        if (typeof message.stylePanelCollapsed === "boolean") applyStylePanelCollapsed(message.stylePanelCollapsed)
         break
       case "setLanguage":
         if (message.language) setLangCode(excalidrawLanguage(message.language))

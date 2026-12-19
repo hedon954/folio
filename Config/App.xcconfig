@@ -1,7 +1,7 @@
 APP_NAME = Folio
 APP_BUNDLE_ID = top.hedon.folio
-MARKETING_VERSION = 0.0.7
-CURRENT_PROJECT_VERSION = 7
+MARKETING_VERSION = 0.0.8
+CURRENT_PROJECT_VERSION = 8
 
 // Public GitHub owner/repository. Leave empty to hide update controls.
 UPDATE_REPOSITORY = hedon954/folio

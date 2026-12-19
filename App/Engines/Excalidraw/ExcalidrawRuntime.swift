@@ -10,6 +10,7 @@ enum CanvasInbound: Equatable {
     case exportResponse(requestID: String, svg: String?, base64: String?, elementCount: Int, error: String?)
     case fontFamily(Int)
     case toolState(tool: String, locked: Bool, libraryOpen: Bool)
+    case stylePanelCollapsed(Bool)
     case failed(String)
 }
 
@@ -191,6 +192,9 @@ final class ExcalidrawRuntime: NSObject, WKScriptMessageHandler, WKNavigationDel
                 locked: body["locked"] as? Bool ?? false,
                 libraryOpen: body["libraryOpen"] as? Bool ?? false
             )
+        case "stylePanelCollapsed":
+            let collapsed = (body["collapsed"] as? Bool) ?? (body["collapsed"] as? NSNumber)?.boolValue ?? false
+            return .stylePanelCollapsed(collapsed)
         default:
             return .failed("Unknown message \(type)")
         }

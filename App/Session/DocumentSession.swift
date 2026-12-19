@@ -14,6 +14,7 @@ final class DocumentSession: ObservableObject {
     @Published var loadError: String?
     let runtime = ExcalidrawRuntime()
     var onSaved: ((URL) -> Void)?
+    var onStylePanelCollapsed: ((Bool) -> Void)?
     private var pageBase: URL?
     private var epoch: Int64 = 0
     private var pendingJSON: String?
@@ -185,7 +186,15 @@ final class DocumentSession: ObservableObject {
         if let family = FontPreference.remembered() {
             payload["preferredFontFamily"] = family
         }
+        payload["stylePanelCollapsed"] = StylePanelPreference.collapsed()
         runtime.send(payload)
+    }
+
+    func setStylePanelCollapsed(_ collapsed: Bool) {
+        runtime.send([
+            "type": "setStylePanelCollapsed",
+            "stylePanelCollapsed": collapsed
+        ])
     }
 
     func setLanguage(_ language: String) {
@@ -326,6 +335,9 @@ extension DocumentSession: CanvasRuntimeDelegate {
             FontPreference.remember(family)
         case let .toolState(tool, locked, library):
             handleToolState(tool: tool, locked: locked, libraryOpen: library)
+        case let .stylePanelCollapsed(collapsed):
+            StylePanelPreference.remember(collapsed)
+            onStylePanelCollapsed?(collapsed)
         case let .failed(text):
             loadError = text
         }

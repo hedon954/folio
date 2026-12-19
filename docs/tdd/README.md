@@ -4,7 +4,7 @@
 
 | 版本 | TDD | 范围 |
 | --- | --- | --- |
-| 未发布 | [style-panel-collapse.md](style-panel-collapse.md) | 画布左侧样式面板收起，尚未实现，对应 [PRD 006](../prd/006-style-panel-collapse.md)。 |
+| 0.0.8 | [style-panel-collapse.md](style-panel-collapse.md) | 画布左侧样式面板收起，对应 [PRD 006](../prd/006-style-panel-collapse.md)。 |
 | 0.0.7 | [drag-move-and-style-panel.md](drag-move-and-style-panel.md) | 侧栏与文件列表的拖拽移动，对应 [PRD 005](../prd/005-drag-move-and-style-panel.md)。 |
 | 0.0.6 | [file-list-order-and-rename.md](file-list-order-and-rename.md) | 文件列表按修改时间排列，以及新建后的就地重命名，对应 [PRD 004](../prd/004-file-list-order-and-rename.md)。 |
 | 0.0.4 | [liquid-glass-shell.md](liquid-glass-shell.md) | Liquid Glass 壳层、原生顶部绘图工具栏、全高画布、工作区切换和统一右键菜单，对应 [产品需求基线](../prd/baseline.md)。 |

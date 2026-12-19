@@ -236,6 +236,94 @@
   border: none !important;
 }
 
+.excalidraw .selected-shape-actions {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
+}
+
+html.folio-style-panel-collapsed .excalidraw .selected-shape-actions {
+  transform: translateX(calc(-100% - 24px));
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html.folio-style-panel-collapsed .excalidraw .selected-shape-actions,
+html.folio-style-panel-collapsed .excalidraw .selected-shape-actions * {
+  visibility: hidden !important;
+}
+
+#folio-style-panel-chrome button {
+  position: fixed;
+  z-index: 20;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(0, 0, 0, 0.62);
+  background: transparent;
+  box-shadow: none;
+  cursor: default;
+}
+
+#folio-style-panel-chrome button.is-dark {
+  color: rgba(255, 255, 255, 0.78);
+  background: transparent;
+  box-shadow: none;
+}
+
+#folio-style-panel-chrome button.is-collapsed {
+  background: var(--folio-glass-bg-light);
+  box-shadow: var(--folio-glass-shadow-light);
+  -webkit-backdrop-filter: var(--folio-glass-blur);
+  backdrop-filter: var(--folio-glass-blur);
+}
+
+#folio-style-panel-chrome button.is-collapsed.is-dark {
+  background: var(--folio-glass-bg-dark);
+  box-shadow: var(--folio-glass-shadow-dark);
+}
+
+#folio-style-panel-chrome button[hidden] {
+  display: none !important;
+}
+
+#folio-style-panel-chrome button.is-collapsed svg {
+  transform: scaleX(-1);
+}
+
+#folio-style-panel-chrome button:hover {
+  background: rgba(0, 0, 0, 0.06);
+}
+
+#folio-style-panel-chrome button.is-dark:hover {
+  background: rgba(255, 255, 255, 0.10);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .excalidraw .selected-shape-actions,
+  html.folio-style-panel-collapsed .excalidraw .selected-shape-actions {
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  #folio-style-panel-chrome button.is-collapsed {
+    background: #ffffff;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.16), 0 4px 12px rgba(0, 0, 0, 0.08);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  #folio-style-panel-chrome button.is-collapsed.is-dark {
+    background: #242426;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18), 0 6px 16px rgba(0, 0, 0, 0.45);
+  }
+}
+
 /* Right Library sidebar: floating Tahoe Liquid Glass Inspector card */
 .excalidraw .sidebar {
   top: var(--folio-top-inset) !important;

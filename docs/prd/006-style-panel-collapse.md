@@ -1,7 +1,7 @@
 # PRD 006 — 样式面板收起
 
-- 状态：待评审
-- 版本：未发布
+- 状态：已接受
+- 版本：0.0.8
 - 日期：2026-12-18
 - 修订自：[PRD 005 — 拖拽移动](005-drag-move-and-style-panel.md)（样式面板收起未进入 0.0.7）
 - 后续修订：无
@@ -44,8 +44,8 @@
 
 ## 数据与隐私
 
-- 不新增画布字段。收起状态保存在本机画布页面的 `localStorage`，键为 `folio.stylePanelCollapsed`。它不写入 `.excalidraw`，不进工作区偏好，也不离开这台 Mac。
-- 删除收起状态的方式是清掉该页面的站点数据；清掉之后下次打开为展开。
+- 不新增画布字段。收起状态保存在本机 Folio 偏好中，键为 `stylePanelCollapsed`。它不写入 `.excalidraw`，也不离开这台 Mac。
+- 画布页同时把同一选择记在该页的 `localStorage`，键为 `folio.stylePanelCollapsed`，只用于同一次打开期间的页面重载。退出应用后，以 Folio 偏好为准。
 - 收起和展开不访问网络。
 
 ## 本次不包含的功能

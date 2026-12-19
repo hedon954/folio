@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.0.8] - 2026-12-19
+
+- Collapse the style panel from the button at its top-right corner. The panel leaves the canvas, and a button on the left edge brings it back. The choice stays for the next launch and applies to every open canvas window.
+- Compatibility and distribution: requires macOS 15.0 or later (Universal 2 binary for Apple Silicon and Intel), remains fully offline for drawing, fonts, export, and thumbnails, and is ad hoc signed (not notarized).
+- Migration: existing `.excalidraw` files and workspaces open unchanged. The style panel starts expanded unless this Mac already stored a collapsed choice. Collapsing does not change the drawing or trigger a save.
+- Privacy: Folio does not call the network for drawing. The collapsed choice stays in local preferences and is not written into the `.excalidraw` file.
+- Known limitations: Gatekeeper warns because the build is ad hoc signed and not notarized. The collapse control appears only while a shape is selected. The library panel on the right is not collapsible. There is no menu command or keyboard shortcut for this choice.
+
 ## [0.0.7] - 2026-12-18
 
 - Drag an Excalidraw file onto a sidebar folder, or drag a folder onto another folder. The item moves on disk, open drawings follow the new path, and a name collision leaves both items in place and shows an error.
